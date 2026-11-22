@@ -1,6 +1,6 @@
 {
   "name": "matt-loop",
-  "description": "Turn an idea or a pile of bugs and errors into a spec and tickets, build them, review with one model and then with several, polish once the reviews are clean, open a pull request, then collect problems again, with Matt Pocock's skills and pstack's reviews. Use when the user asks for the Matt loop.",
+  "description": "Turn an idea or a pile of bugs and errors into a spec and tickets, build and clean them up, vet what the change could break, review with one model and then with several, open a pull request, then collect problems again, with Matt Pocock's skills and pstack's checks. Use when the user asks for the Matt loop.",
   "enabled": true,
   "stages": [
     {
@@ -73,27 +73,6 @@
             {
               "id": "fast-comments",
               "skill": "pstack:no-comments"
-            },
-            {
-              "id": "fast-review",
-              "skill": "matt:code-review",
-              "note": "Fix every issue it raises",
-              "check": "Did this review raise no issues",
-              "yes": "next",
-              "no": "fast-review"
-            },
-            {
-              "id": "fast-panel",
-              "skill": "pstack:interrogate",
-              "note": "It only reports, so fix every finding it proves",
-              "check": "Did it find no bugs or problems",
-              "yes": "next",
-              "no": "fast-review"
-            },
-            {
-              "id": "fast-polish",
-              "skill": "pstack:thermo-nuclear-code-quality-review",
-              "note": "This is the final round, reached only when the reviews are clean. Apply the restructurings worth making without changing behaviour"
             }
           ]
         },
@@ -125,7 +104,35 @@
             {
               "id": "comments",
               "skill": "pstack:no-comments"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Test",
+      "routes": [
+        {
+          "steps": [
+            {
+              "id": "blast",
+              "skill": "pstack:blast-radius",
+              "note": "Fix anything it shows the change breaks"
             },
+            {
+              "id": "numbers",
+              "skill": "pstack:benchmark-checklist",
+              "note": "Skip this step when the change reports no speed or size number"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Review",
+      "routes": [
+        {
+          "steps": [
             {
               "id": "review",
               "skill": "matt:code-review",
@@ -146,7 +153,16 @@
               "id": "polish",
               "skill": "pstack:thermo-nuclear-code-quality-review",
               "note": "This is the final round, reached only when the reviews are clean. Apply the restructurings worth making without changing behaviour"
-            },
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Deploy",
+      "routes": [
+        {
+          "steps": [
             {
               "id": "deploy",
               "skill": "matt:pr",

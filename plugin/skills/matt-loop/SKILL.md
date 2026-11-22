@@ -1,6 +1,6 @@
 ---
 name: matt-loop
-description: "Turn an idea or a pile of bugs and errors into a spec and tickets, build them, review with one model and then with several, polish once the reviews are clean, open a pull request, then collect problems again, with Matt Pocock's skills and pstack's reviews. Use when the user asks for the Matt loop."
+description: "Turn an idea or a pile of bugs and errors into a spec and tickets, build and clean them up, vet what the change could break, review with one model and then with several, open a pull request, then collect problems again, with Matt Pocock's skills and pstack's checks. Use when the user asks for the Matt loop."
 ---
 
 Work through the stages in order. Put the stages on your todo list first, then each route's steps as you start it.
@@ -37,9 +37,6 @@ At a question, answer yes or no from what you observed in this run, then follow 
 1. Run `matt:implement-spec`.
 2. Run `pstack:deslop`.
 3. Run `pstack:no-comments`.
-4. Run `matt:code-review`. Fix every issue it raises. Did this review raise no issues? If yes, go on to step 5. If no, repeat this step.
-5. Run `pstack:interrogate`. It only reports, so fix every finding it proves. Did it find no bugs or problems? If yes, go on to step 6. If no, go back to step 4.
-6. Run `pstack:thermo-nuclear-code-quality-review`. This is the final round, reached only when the reviews are clean. Apply the restructurings worth making without changing behaviour.
 
 ### The spec has 6 or more tickets
 
@@ -48,7 +45,18 @@ At a question, answer yes or no from what you observed in this run, then follow 
 3. Run `pstack:typescript-best-practices`. Bring every .ts and .tsx file this change touched in line with it. Skip this step when the change touched none.
 4. Run `pstack:deslop`.
 5. Run `pstack:no-comments`.
-6. Run `matt:code-review`. Fix every issue it raises. Did this review raise no issues? If yes, go on to step 7. If no, repeat this step.
-7. Run `pstack:interrogate`. It only reports, so fix every finding it proves. Did it find no bugs or problems? If yes, go on to step 8. If no, go back to step 6.
-8. Run `pstack:thermo-nuclear-code-quality-review`. This is the final round, reached only when the reviews are clean. Apply the restructurings worth making without changing behaviour.
-9. Run `matt:pr`. Then go back to step 1 of "Bugs and errors" in stage 1.
+
+## Stage 4: Test
+
+1. Run `pstack:blast-radius`. Fix anything it shows the change breaks.
+2. Run `pstack:benchmark-checklist`. Skip this step when the change reports no speed or size number.
+
+## Stage 5: Review
+
+1. Run `matt:code-review`. Fix every issue it raises. Did this review raise no issues? If yes, go on to step 2. If no, repeat this step.
+2. Run `pstack:interrogate`. It only reports, so fix every finding it proves. Did it find no bugs or problems? If yes, go on to step 3. If no, go back to step 1.
+3. Run `pstack:thermo-nuclear-code-quality-review`. This is the final round, reached only when the reviews are clean. Apply the restructurings worth making without changing behaviour.
+
+## Stage 6: Deploy
+
+1. Run `matt:pr`. Then go back to step 1 of "Bugs and errors" in stage 1.
