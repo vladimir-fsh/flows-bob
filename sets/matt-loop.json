@@ -1,6 +1,6 @@
 {
   "name": "matt-loop",
-  "description": "Turn an idea or a pile of bugs and errors into a spec and tickets, build them fast or ticket by ticket with tests and review, open a pull request, then collect problems again, with Matt Pocock's skills. Use when the user asks for the Matt loop.",
+  "description": "Turn an idea or a pile of bugs and errors into a spec and tickets, build them, review with one model and then with several, polish once the reviews are clean, open a pull request, then collect problems again, with Matt Pocock's skills and pstack's reviews. Use when the user asks for the Matt loop.",
   "enabled": true,
   "stages": [
     {
@@ -67,12 +67,33 @@
               "skill": "matt:implement-spec"
             },
             {
+              "id": "fast-deslop",
+              "skill": "pstack:deslop"
+            },
+            {
+              "id": "fast-comments",
+              "skill": "pstack:no-comments"
+            },
+            {
               "id": "fast-review",
               "skill": "matt:code-review",
               "note": "Fix every issue it raises",
               "check": "Did this review raise no issues",
               "yes": "next",
               "no": "fast-review"
+            },
+            {
+              "id": "fast-panel",
+              "skill": "pstack:interrogate",
+              "note": "It only reports, so fix every finding it proves",
+              "check": "Did it find no bugs or problems",
+              "yes": "next",
+              "no": "fast-review"
+            },
+            {
+              "id": "fast-polish",
+              "skill": "pstack:thermo-nuclear-code-quality-review",
+              "note": "This is the final round, reached only when the reviews are clean. Apply the restructurings worth making without changing behaviour"
             }
           ]
         },
@@ -93,12 +114,38 @@
               "note": "Write a failing test for each acceptance criterion that no test covers yet, then make it pass"
             },
             {
+              "id": "ts",
+              "skill": "pstack:typescript-best-practices",
+              "note": "Bring every .ts and .tsx file this change touched in line with it. Skip this step when the change touched none"
+            },
+            {
+              "id": "deslop",
+              "skill": "pstack:deslop"
+            },
+            {
+              "id": "comments",
+              "skill": "pstack:no-comments"
+            },
+            {
               "id": "review",
               "skill": "matt:code-review",
               "note": "Fix every issue it raises",
               "check": "Did this review raise no issues",
               "yes": "next",
               "no": "review"
+            },
+            {
+              "id": "panel",
+              "skill": "pstack:interrogate",
+              "note": "It only reports, so fix every finding it proves",
+              "check": "Did it find no bugs or problems",
+              "yes": "next",
+              "no": "review"
+            },
+            {
+              "id": "polish",
+              "skill": "pstack:thermo-nuclear-code-quality-review",
+              "note": "This is the final round, reached only when the reviews are clean. Apply the restructurings worth making without changing behaviour"
             },
             {
               "id": "deploy",
