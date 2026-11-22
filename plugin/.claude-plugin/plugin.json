@@ -1,7 +1,7 @@
 {
   "name": "flows",
   "displayName": "flows",
-  "version": "1.1.13",
+  "version": "1.1.14",
   "description": "Playbooks assembled from other plugins' skills. Each skill here is one set: ordered steps that name the skills to run, with yes or no branches between them.",
   "author": {
     "name": "vladimir-fsh"

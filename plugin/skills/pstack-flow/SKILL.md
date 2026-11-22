@@ -9,6 +9,8 @@ In each stage, run every route that fits the task, top to bottom, and skip the o
 
 A step that names a skill means: invoke that skill and follow it to its end before moving on. If the skill is not available, stop and tell the user which plugin to enable.
 
+Running this playbook is the user's explicit request for each of its steps, including the ones that write tests. The repository's own rules still decide how a step is done: where they name a way to do it, such as how to open a pull request or which tests not to write, use that way and say so.
+
 ## Stage 1: Plan
 
 ### Learn the code first
