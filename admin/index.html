@@ -72,6 +72,8 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 #diagram text.edge { fill: var(--muted); font-size: 11px; }
 #diagram path.wire { fill: none; stroke: var(--line-strong); stroke-width: 1.3; }
 #diagram .arrowhead { fill: var(--line-strong); }
+#diagram path.jump { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 6 4; }
+#diagram .jump-head { fill: var(--accent); }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: var(--page); padding: 8px 14px; border-radius: 8px; display: none; max-width: 90vw; }
 #toast.bad { background: var(--danger); color: #fff; }
 .empty { color: var(--muted); padding: 24px 4px; }
@@ -195,9 +197,17 @@ function renderPalette() {
   }).join('') || '<div class="muted">Ничего не найдено.</div>';
 }
 
-function targetOptions(route, step, value) {
-  const options = [['next', 'дальше'], ...route.steps.map((other, index) => [other.id, other.id === step.id ? 'повторить этот шаг' : 'к шагу ' + (index + 1)]), ['stop', 'стоп']];
-  return options.map(([key, label]) => `<option value="${escapeHtml(key)}" ${key === value ? 'selected' : ''}>${label}</option>`).join('');
+function targetOptions(route, step, value, mayRepeat) {
+  const option = ([key, label]) => `<option value="${escapeHtml(key)}" ${key === value ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+  const local = route.steps.map((other, index) => [other.id, other.id === step.id ? 'повторить этот шаг' : 'к шагу ' + (index + 1)])
+    .filter(([id]) => mayRepeat || id !== step.id);
+  let html = [['next', 'дальше'], ...local, ['stop', 'стоп']].map(option).join('');
+  draft.stages.forEach((stage, stageIndex) => stage.routes.forEach((other) => {
+    if (other === route || !other.steps.length) return;
+    html += `<optgroup label="${escapeHtml(`Стадия ${stageIndex + 1}${other.title ? ' · ' + other.title : ''}`)}">` +
+      other.steps.map((target, index) => option([target.id, `шаг ${index + 1}: ${clip(target.skill || target.note || '', 26)}`])).join('') + '</optgroup>';
+  }));
+  return html;
 }
 
 function renderEditor() {
@@ -238,8 +248,9 @@ function stepHtml(route, step, index) {
     </div>
     <input type="text" data-field="note" value="${escapeHtml(step.note || '')}" placeholder="${step.skill ? 'Уточнение (необязательно)' : 'Что сделать на этом шаге'}" aria-label="Уточнение">
     <input type="text" data-field="check" value="${escapeHtml(step.check || '')}" placeholder="Вопрос да/нет: Do all tests pass?" aria-label="Вопрос да или нет">
-    ${step.check ? `<div class="row branches small"><span class="muted">да →</span><select data-field="yes">${targetOptions(route, step, step.yes)}</select>
-      <span class="muted">нет →</span><select data-field="no">${targetOptions(route, step, step.no)}</select></div>` : ''}
+    ${step.check ? `<div class="row branches small"><span class="muted">да →</span><select data-field="yes">${targetOptions(route, step, step.yes, true)}</select>
+      <span class="muted">нет →</span><select data-field="no">${targetOptions(route, step, step.no, true)}</select></div>`
+      : `<div class="row branches small"><span class="muted">затем →</span><select data-field="then">${targetOptions(route, step, step.then || 'next', false)}</select></div>`}
   </div>`;
 }
 
@@ -290,7 +301,7 @@ async function refreshPreview() {
 const BOX = 184, SIDE = 58, GAP = 26, PLAIN = 36, WITH_CHECK = 54, LANE_START = 14, LANE_STEP = 10, MAX_LANES = 3;
 const COLUMN = BOX + SIDE * 2, STAGE_HEAD = 34, ROUTE_HEAD = 22, ROUTE_GAP = 22, STEP_LABEL = 22, QUESTION_LABEL = 27, TITLE_LABEL = 40;
 
-function drawRoute(steps, left, top) {
+function drawRoute(steps, left, top, boxes, jumps) {
   const heightOf = (step) => (step.check ? WITH_CHECK : PLAIN);
   const tops = [];
   let cursor = top;
@@ -298,58 +309,74 @@ function drawRoute(steps, left, top) {
   const middle = (index) => tops[index] + heightOf(steps[index]) / 2;
   const boxLeft = left + SIDE, centre = boxLeft + BOX / 2, lanes = { 1: 0, [-1]: 0 };
   let svg = '', tail = 0;
-  const wire = (path) => `<path class="wire" d="${path}" marker-end="url(#arrow)"/>`;
-  const label = (x, y, text, anchor) => `<text class="edge" x="${x}" y="${y}" text-anchor="${anchor}">${text}</text>`;
   steps.forEach((step, index) => {
     const bottom = tops[index] + heightOf(step), last = index === steps.length - 1;
     const hue = step.skill ? hueOf(step.skill) : null;
+    boxes[step.id] = { left: boxLeft, entry: tops[index] + 9 };
     svg += `<rect class="box" x="${boxLeft}" y="${tops[index]}" width="${BOX}" height="${heightOf(step)}" rx="7" ` +
       `style="fill:var(--${hue || 'panel'});stroke:var(--${hue ? hue + '-line' : 'line-strong'})"/>` +
       `<text x="${boxLeft + 9}" y="${tops[index] + 22}" ${step.skill ? 'font-family="ui-monospace, monospace"' : ''}>${index + 1}. ${escapeHtml(clip(step.skill || step.note || '', STEP_LABEL))}</text>` +
       (step.check ? `<text class="q" x="${boxLeft + 9}" y="${tops[index] + 41}">${escapeHtml(clip(step.check, QUESTION_LABEL))}</text>` : '');
-    const edges = step.check ? [[step.yes, 'да', 1], [step.no, 'нет', -1]] : [['next', '', 0]];
+    const edges = step.check ? [[step.yes, 'да', 1], [step.no, 'нет', -1]] : [[step.then || 'next', step.then ? 'затем' : '', 1]];
     for (const [target, name, side] of edges) {
       if (target === 'next') {
         if (!last) svg += wire(`M ${centre} ${bottom} V ${tops[index + 1] - 2}`);
         else if (name) { svg += wire(`M ${centre} ${bottom} V ${bottom + 14}`); tail = 18; }
-        if (name) svg += label(centre + 7, bottom + 13, name, 'start');
+        if (name) svg += edgeLabel(centre + 7, bottom + 13, name, 'start');
         continue;
       }
       const edge = side === 1 ? boxLeft + BOX : boxLeft, anchor = side === 1 ? 'start' : 'end';
       if (target === 'stop') {
-        svg += wire(`M ${edge} ${middle(index)} H ${edge + side * 22}`) + label(edge + side * 4, middle(index) - 5, name, anchor) + label(edge + side * 27, middle(index) + 4, 'стоп', anchor);
+        svg += wire(`M ${edge} ${middle(index)} H ${edge + side * 22}`) + edgeLabel(edge + side * 4, middle(index) - 5, name, anchor) + edgeLabel(edge + side * 27, middle(index) + 4, 'стоп', anchor);
         continue;
       }
       const goal = steps.findIndex((other) => other.id === target);
-      if (goal < 0) continue;
+      if (goal < 0) { jumps.push({ edge, side, y: middle(index) + 6, target, name, anchor }); continue; }
       const lane = edge + side * (LANE_START + LANE_STEP * Math.min(lanes[side]++, MAX_LANES));
       const from = middle(index) + (goal === index ? 9 : 6), to = middle(goal) - (goal === index ? 9 : 6);
-      svg += wire(`M ${edge} ${from} H ${lane} V ${to} H ${edge + side * 2}`) + label(edge + side * 4, goal === index ? from + 13 : from - 4, name, anchor);
+      svg += wire(`M ${edge} ${from} H ${lane} V ${to} H ${edge + side * 2}`) + edgeLabel(edge + side * 4, goal === index ? from + 13 : from - 4, name, anchor);
     }
   });
   return { svg, bottom: (steps.length ? cursor - GAP : top) + tail };
 }
 
+const wire = (path) => `<path class="wire" d="${path}" marker-end="url(#arrow)"/>`;
+const edgeLabel = (x, y, text, anchor) => `<text class="edge" x="${x}" y="${y}" text-anchor="${anchor}">${text}</text>`;
+
+// A jump into another route runs down its column's gutter, along the bottom of the diagram, and up to its target.
+function drawJumps(jumps, boxes, floor) {
+  const GUTTER = SIDE - 8, BUS_STEP = 12;
+  return jumps.map((jump, index) => {
+    const goal = boxes[jump.target];
+    if (!goal) return '';
+    const bus = floor + BUS_STEP * (index + 1), down = jump.edge + jump.side * GUTTER, up = goal.left - GUTTER;
+    return `<path class="jump" d="M ${jump.edge} ${jump.y} H ${down} V ${bus} H ${up} V ${goal.entry} H ${goal.left - 2}" marker-end="url(#jump-arrow)"/>` +
+      edgeLabel(jump.edge + jump.side * 4, jump.y - 4, jump.name, jump.anchor);
+  }).join('');
+}
+
 function renderDiagram() {
   if (!allSteps().length) { $('diagram-holder').innerHTML = '<div class="muted">Появится вместе с первым шагом.</div>'; return; }
-  let svg = '', height = 0;
+  const boxes = {}, jumps = [];
+  let svg = '', floor = 0;
   draft.stages.forEach((stage, stageIndex) => {
     const left = stageIndex * COLUMN, colour = STAGE_COLOURS[stageIndex % STAGE_HUES];
     svg += `<text class="stage-title" x="${left + SIDE}" y="18" style="fill:${colour}">${stageIndex + 1}. ${escapeHtml(clip(stage.title || '', TITLE_LABEL - 8))}</text>`;
-    if (stageIndex) svg += `<path d="M ${left} 4 V 100000" style="stroke:var(--line);fill:none"/>`;
     let cursor = STAGE_HEAD;
     for (const route of stage.routes) {
       if (route.title) { svg += `<text class="route-title" x="${left + SIDE}" y="${cursor + 12}" style="fill:${colour}">${escapeHtml(clip(route.title, TITLE_LABEL - 12))}</text>`; cursor += ROUTE_HEAD; }
-      const drawn = drawRoute(route.steps, left, cursor);
+      const drawn = drawRoute(route.steps, left, cursor, boxes, jumps);
       svg += drawn.svg;
       cursor = drawn.bottom + ROUTE_GAP;
     }
-    height = Math.max(height, cursor);
+    floor = Math.max(floor, cursor);
   });
-  const width = draft.stages.length * COLUMN;
+  const width = draft.stages.length * COLUMN, height = floor + (jumps.length ? 12 * jumps.length + 10 : 0);
+  const separators = draft.stages.slice(1).map((_, index) => `<path d="M ${(index + 1) * COLUMN} 4 V ${floor - 8}" style="stroke:var(--line);fill:none"/>`).join('');
   $('diagram-holder').innerHTML = `<svg id="diagram" viewBox="0 0 ${width} ${height}" style="width:${width}px;max-width:none" role="img" aria-label="Схема стадий сета">` +
-    '<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="arrowhead" d="M0 0 L8 4 L0 8 z"/></marker></defs>' +
-    svg + '</svg>';
+    '<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="arrowhead" d="M0 0 L8 4 L0 8 z"/></marker>' +
+    '<marker id="jump-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="jump-head" d="M0 0 L8 4 L0 8 z"/></marker></defs>' +
+    separators + svg + drawJumps(jumps, boxes, floor) + '</svg>';
 }
 
 function openSet(set, asNew) {
@@ -394,9 +421,14 @@ function addStep(step) {
   renderBoard();
 }
 
-function removeStep(route, index) {
-  const [gone] = route.steps.splice(index, 1);
-  for (const step of route.steps) for (const key of ['yes', 'no']) if (step[key] === gone.id) step[key] = key === 'yes' ? 'next' : 'stop';
+function dropDanglingTargets() {
+  const ids = new Set(allSteps().map((step) => step.id));
+  const dangles = (target) => target !== undefined && target !== 'next' && target !== 'stop' && !ids.has(target);
+  for (const step of allSteps()) {
+    if (dangles(step.yes)) step.yes = 'next';
+    if (dangles(step.no)) step.no = 'stop';
+    if (dangles(step.then)) delete step.then;
+  }
 }
 
 const swap = (list, index, by) => { [list[index], list[index + by]] = [list[index + by], list[index]]; };
@@ -422,7 +454,8 @@ function act(button) {
     stage.routes.splice(place.route, 1);
     selected = { stage: place.stage, route: 0 };
   } else if (kind === 'step-move') swap(route.steps, place.step, by);
-  else if (kind === 'step-remove') removeStep(route, place.step);
+  else if (kind === 'step-remove') route.steps.splice(place.step, 1);
+  dropDanglingTargets();
   renderBoard();
 }
 
@@ -431,7 +464,7 @@ function editStepField(input) {
   const hadCheck = Boolean(step.check);
   if (input.value.trim()) step[field] = input.value; else delete step[field];
   if (field !== 'check' || hadCheck === Boolean(step.check)) { changed(); return; }
-  if (step.check) { step.yes = step.yes || 'next'; step.no = step.no || 'stop'; } else { delete step.yes; delete step.no; }
+  if (step.check) { step.yes = step.yes || 'next'; step.no = step.no || 'stop'; delete step.then; } else { delete step.yes; delete step.no; }
   renderBoard();
   const again = document.querySelector(`[data-stage="${place.stage}"] [data-route="${place.route}"] [data-step="${place.step}"] [data-field="check"]`);
   again.focus();
@@ -484,7 +517,8 @@ document.addEventListener('change', (event) => {
   const select = event.target;
   if (select.tagName !== 'SELECT' || !draft) return;
   const place = placeOf(select);
-  draft.stages[place.stage].routes[place.route].steps[place.step][select.dataset.field] = select.value;
+  const step = draft.stages[place.stage].routes[place.route].steps[place.step], field = select.dataset.field;
+  if (field === 'then' && select.value === 'next') delete step.then; else step[field] = select.value;
   changed();
 });
 

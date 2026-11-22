@@ -61,7 +61,7 @@ class ProblemsIn(unittest.TestCase):
             "stage 1, route 1, step 2: only the user can start `matt:teach`; unlock it in its port first",
             "stage 1, route 1, step 3: name a skill or write an instruction",
             "stage 1, route 1, step 4: yes and no lead to the same place",
-            "stage 1, route 1, step 5: yes and no each lead to next, stop, or a step of this route",
+            "stage 1, route 1, step 5: yes and no each lead to next, stop, or another step",
             "stage 1, route 1, step 6: needs an id no other step has",
         ])
 
@@ -117,16 +117,51 @@ class Stages(unittest.TestCase):
         ])
         self.assertEqual(flows.problems_in(staged([{"title": "Build", "routes": []}]), SKILLS), ["stage 1: add at least one route"])
 
-    def test_a_branch_cannot_leave_its_route_and_ids_are_unique_across_routes(self):
+    def test_ids_are_unique_across_routes(self):
         routes = [
-            {"title": "One", "steps": [{"id": "a", "note": "Go", "check": "Ok?", "yes": "b", "no": "stop"}]},
+            {"title": "One", "steps": [{"id": "a", "note": "Go"}]},
             {"title": "Two", "steps": [{"id": "b", "note": "Go"}, {"id": "a", "note": "Again"}]},
         ]
         self.assertEqual(flows.problems_in(staged([{"title": "Build", "routes": routes}]), SKILLS), [
             "stage 1, route 1, step 1: needs an id no other step has",
-            "stage 1, route 1, step 1: yes and no each lead to next, stop, or a step of this route",
             "stage 1, route 2, step 2: needs an id no other step has",
         ])
+
+
+class Jumps(unittest.TestCase):
+    STAGES = [
+        {"title": "Find", "routes": [
+            {"title": "An idea", "steps": [{"id": "idea", "note": "Ask"}]},
+            {"title": "Bugs", "steps": [{"id": "collect", "note": "Collect", "check": "Found one?", "yes": "next", "no": "stop"}]},
+        ]},
+        {"title": "Build", "routes": [{"steps": [
+            {"id": "build", "skill": "matt:tdd", "check": "All built?", "yes": "next", "no": "ship"},
+            {"id": "ship", "skill": "matt:pr", "then": "collect"},
+        ]}]},
+    ]
+
+    def test_a_step_can_lead_into_another_route_with_or_without_a_question(self):
+        markdown = flows.render(flows.normalised(staged(self.STAGES)))
+        self.assertEqual(flows.problems_in(staged(self.STAGES), SKILLS), [])
+        self.assertTrue(markdown.endswith(
+            "## Stage 2: Build\n\n"
+            "1. Run `matt:tdd`. All built? If yes, go on to step 2. If no, skip to step 2.\n"
+            '2. Run `matt:pr`. Then go back to step 1 of "Bugs" in stage 1.\n'
+        ))
+        self.assertIn("After a jump into another route", markdown)
+
+    def test_a_jump_forward_into_an_untitled_route_names_its_stage(self):
+        stages = [{"title": "Find", "routes": [{"steps": [{"id": "a", "note": "Look", "then": "c"}]}]},
+                  {"title": "Build", "routes": [{"steps": [{"id": "b", "note": "One"}, {"id": "c", "note": "Two"}]}]}]
+        self.assertIn("1. Look. Then go on to step 2 in stage 2.\n", flows.render(flows.normalised(staged(stages))))
+
+    def test_then_is_dropped_when_it_only_says_next_and_refused_when_it_leads_nowhere(self):
+        steps = [{"id": "a", "note": "Go", "then": "next"}, {"id": "b", "note": "Go", "then": "gone"}, {"id": "c", "note": "Go", "then": "c"}]
+        self.assertEqual(flows.problems_in(playbook(steps), SKILLS), [
+            "stage 1, route 1, step 2: then leads to next, stop, or another step",
+            "stage 1, route 1, step 3: without a question it cannot lead back to itself",
+        ])
+        self.assertEqual(flows.normalised(playbook(steps[:1]))["stages"][0]["routes"][0]["steps"], [{"id": "a", "note": "Go"}])
 
 
 class Normalised(unittest.TestCase):

@@ -10,7 +10,7 @@ Each enabled set becomes one skill of the `flows` plugin, such as `flows:matt-fl
 python3 scripts/admin.py
 ```
 
-The page opens in the browser and listens on this machine only. Stages are the columns of the board. Give a stage several routes and title each one with when it fits ("Fix a hard bug"): the agent runs the routes whose title fits the task and skips the others. Select a route, pick skills from the list on the left, add a yes or no question to a step and choose where each answer leads. Below the board are the diagram and the exact text the agent will read. Saving writes `sets/<name>.json` and rebuilds the plugin.
+The page opens in the browser and listens on this machine only. Stages are the columns of the board. Give a stage several routes and title each one with when it fits ("Fix a hard bug"): the agent runs the routes whose title fits the task and skips the others. Select a route, pick skills from the list on the left, add a yes or no question to a step and choose where each answer leads. An answer, or the plain "then" of a step without a question, can lead to any step of the set, which is how a set loops back to an earlier stage. Below the board are the diagram and the exact text the agent will read. Saving writes `sets/<name>.json` and rebuilds the plugin.
 
 A set that is switched off stays in `sets/` and is left out of the plugin.
 

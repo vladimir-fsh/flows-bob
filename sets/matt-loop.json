@@ -1,0 +1,105 @@
+{
+  "name": "matt-loop",
+  "description": "Turn an idea or a pile of bugs and errors into a spec and tickets, build them fast or ticket by ticket with tests and review, open a pull request, then collect problems again, with Matt Pocock's skills. Use when the user asks for the Matt loop.",
+  "enabled": true,
+  "stages": [
+    {
+      "title": "Find the work",
+      "routes": [
+        {
+          "title": "A clear idea, one session",
+          "steps": [
+            {
+              "id": "grill",
+              "skill": "matt:grill-me"
+            }
+          ]
+        },
+        {
+          "title": "A foggy idea, many sessions",
+          "steps": [
+            {
+              "id": "wayfinder",
+              "skill": "matt:wayfinder"
+            }
+          ]
+        },
+        {
+          "title": "Bugs and errors",
+          "steps": [
+            {
+              "id": "collect",
+              "skill": "matt:research",
+              "note": "Question: which real problems do the error tracker, the logs and the open issues show? Capture them as a findings doc",
+              "check": "Did you find a real problem worth fixing",
+              "yes": "next",
+              "no": "stop"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Spec",
+      "routes": [
+        {
+          "steps": [
+            {
+              "id": "spec",
+              "skill": "matt:to-spec"
+            },
+            {
+              "id": "tickets",
+              "skill": "matt:to-tickets"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Build",
+      "routes": [
+        {
+          "title": "The spec has 1 to 5 tickets",
+          "steps": [
+            {
+              "id": "fast",
+              "skill": "matt:implement-spec"
+            }
+          ]
+        },
+        {
+          "title": "The spec has 6 or more tickets",
+          "steps": [
+            {
+              "id": "build",
+              "skill": "matt:implement",
+              "note": "Take the next ticket that nothing blocks",
+              "check": "Is every ticket built",
+              "yes": "next",
+              "no": "build"
+            },
+            {
+              "id": "qa",
+              "skill": "matt:tdd",
+              "note": "Write a failing test for each acceptance criterion that no test covers yet, then make it pass"
+            },
+            {
+              "id": "review",
+              "skill": "matt:code-review",
+              "note": "Fix every issue it raises",
+              "check": "Did this review raise no issues",
+              "yes": "next",
+              "no": "review"
+            },
+            {
+              "id": "deploy",
+              "skill": "matt:pr",
+              "then": "collect"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

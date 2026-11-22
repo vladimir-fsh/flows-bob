@@ -37,8 +37,10 @@ INTRO = (
 )
 BRANCHING = (
     "At a question, answer yes or no from what you observed in this run, then follow that branch. "
-    "Step numbers count within the route. "
-    "If a branch sends you to the same step a third time, stop and tell the user what keeps failing."
+    "Step numbers count within the route unless a stage is named. "
+    "After a jump into another route, carry on from there: finish that route, then the stages after it. "
+    "If a question keeps sending you back to the same step and the last two rounds changed nothing, "
+    "stop and tell the user what keeps failing."
 )
 
 
@@ -138,7 +140,7 @@ def plugins_named(playbooks):
 
 def step_problems(steps, where, all_ids, skills):
     problems = []
-    ids = [step.get("id") for step in steps]
+    leads_somewhere = lambda target: isinstance(target, str) and (target in FIXED_TARGETS or target in all_ids)
     for number, step in enumerate(steps, start=1):
         here = f"{where}, step {number}"
         if not is_line(step.get("id")) or all_ids.count(step["id"]) > 1:
@@ -156,10 +158,15 @@ def step_problems(steps, where, all_ids, skills):
                 problems.append(f"{here}: only the user can start `{skill}`; unlock it in its port first")
         if step.get("check"):
             targets = [step.get("yes"), step.get("no")]
-            if any(not isinstance(target, str) or (target not in FIXED_TARGETS and target not in ids) for target in targets):
-                problems.append(f"{here}: yes and no each lead to next, stop, or a step of this route")
+            if not all(leads_somewhere(target) for target in targets):
+                problems.append(f"{here}: yes and no each lead to next, stop, or another step")
             elif targets[0] == targets[1]:
                 problems.append(f"{here}: yes and no lead to the same place")
+        elif step.get("then"):
+            if not leads_somewhere(step["then"]):
+                problems.append(f"{here}: then leads to next, stop, or another step")
+            elif step["then"] == step.get("id"):
+                problems.append(f"{here}: without a question it cannot lead back to itself")
     return problems
 
 
@@ -216,6 +223,8 @@ def normalised_step(step):
             clean[key] = tidy(step[key])
     if "check" in clean:
         clean["yes"], clean["no"] = step["yes"], step["no"]
+    elif step.get("then") and step["then"] != "next":
+        clean["then"] = step["then"]
     return clean
 
 
@@ -245,41 +254,67 @@ def sentence(text):
     return text if text[-1] in ".?!" else text + "."
 
 
-def branch(target, index, ids):
+@dataclass(frozen=True)
+class Place:
+    stage: int
+    route: int
+    title: str | None
+    step: int
+    steps_in_route: int
+
+
+def places_of(playbook):
+    """Map each step id to where a reader finds that step."""
+    return {
+        step["id"]: Place(stage_number, route_number, route.get("title"), step_number, len(route["steps"]))
+        for stage_number, route_number, route in routes_of(playbook)
+        for step_number, step in enumerate(route["steps"], start=1)
+    }
+
+
+def branch(target, here, places):
     if target == "stop":
         return "stop and report to the user"
     if target == "next":
-        return "this route is done" if index == len(ids) - 1 else f"go on to step {index + 2}"
-    goal = ids.index(target)
-    if goal == index:
-        return "repeat this step"
-    return f"{'go back' if goal < index else 'skip'} to step {goal + 1}"
+        return "this route is done" if here.step == here.steps_in_route else f"go on to step {here.step + 1}"
+    goal = places[target]
+    if (goal.stage, goal.route) == (here.stage, here.route):
+        if goal.step == here.step:
+            return "repeat this step"
+        return f"{'go back' if goal.step < here.step else 'skip'} to step {goal.step}"
+    direction = "go back" if (goal.stage, goal.route) < (here.stage, here.route) else "go on"
+    route = f' of "{goal.title}"' if goal.title else ""
+    return f"{direction} to step {goal.step}{route} in stage {goal.stage}"
 
 
-def render_steps(steps):
-    ids = [step["id"] for step in steps]
+def render_steps(steps, places):
     lines = []
-    for index, step in enumerate(steps):
+    for number, step in enumerate(steps, start=1):
+        here = places[step["id"]]
         parts = [f"Run `{step['skill']}`."] if "skill" in step else []
         if "note" in step:
             parts.append(sentence(step["note"]))
         if "check" in step:
             question = step["check"] if step["check"][-1] == "?" else step["check"].rstrip(".!") + "?"
-            parts.append(f"{question} If yes, {branch(step['yes'], index, ids)}. If no, {branch(step['no'], index, ids)}.")
-        lines.append(f"{index + 1}. {' '.join(parts)}")
+            parts.append(f"{question} If yes, {branch(step['yes'], here, places)}. If no, {branch(step['no'], here, places)}.")
+        elif "then" in step:
+            then = branch(step["then"], here, places)
+            parts.append(f"Then {then}.")
+        lines.append(f"{number}. {' '.join(parts)}")
     return "\n".join(lines)
 
 
 def render(playbook):
     """Return the SKILL.md of a valid, normalised set."""
+    places = places_of(playbook)
     blocks = []
     for number, stage in enumerate(playbook["stages"], start=1):
         blocks.append(f"## Stage {number}: {stage['title']}")
         for route in stage["routes"]:
             if "title" in route:
                 blocks.append(f"### {route['title']}")
-            blocks.append(render_steps(route["steps"]))
-    branches = any("check" in step for _, _, route in routes_of(playbook) for step in route["steps"])
+            blocks.append(render_steps(route["steps"], places))
+    branches = any("check" in step or "then" in step for _, _, route in routes_of(playbook) for step in route["steps"])
     intro = INTRO + ("\n\n" + BRANCHING if branches else "")
     description = json.dumps(playbook["description"], ensure_ascii=False)
     return f"---\nname: {playbook['name']}\ndescription: {description}\n---\n\n{intro}\n\n" + "\n\n".join(blocks) + "\n"
