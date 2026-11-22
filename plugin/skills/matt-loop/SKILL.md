@@ -23,7 +23,7 @@ At a question, answer yes or no from what you observed in this run, then follow 
 
 ### Bugs and errors
 
-1. Run `matt:research`. Question: which real problems do the error tracker, the logs and the open issues show? Capture them as a findings doc. Did you find a real problem worth fixing? If yes, this route is done. If no, stop and report to the user.
+1. Run `matt:triage`. Request: triage every issue that needs attention. Did triage leave an issue that is ready for an agent? If yes, this route is done. If no, stop and report to the user.
 
 ## Stage 2: Spec
 

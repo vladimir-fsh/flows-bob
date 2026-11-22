@@ -29,9 +29,9 @@
           "steps": [
             {
               "id": "collect",
-              "skill": "matt:research",
-              "note": "Question: which real problems do the error tracker, the logs and the open issues show? Capture them as a findings doc",
-              "check": "Did you find a real problem worth fixing",
+              "skill": "matt:triage",
+              "note": "Request: triage every issue that needs attention",
+              "check": "Did triage leave an issue that is ready for an agent",
               "yes": "next",
               "no": "stop"
             }
