@@ -1,0 +1,139 @@
+{
+  "name": "pstack-flow",
+  "description": "Take a change from learning the code to a tested, attacked diff in four stages (plan, design, build, test) with pstack's skills. Use when the user asks for the pstack flow.",
+  "enabled": true,
+  "stages": [
+    {
+      "title": "Plan",
+      "routes": [
+        {
+          "title": "Learn the code first",
+          "steps": [
+            {
+              "id": "how",
+              "skill": "pstack:how"
+            },
+            {
+              "id": "why",
+              "skill": "pstack:why"
+            },
+            {
+              "id": "teach",
+              "skill": "pstack:teach"
+            }
+          ]
+        },
+        {
+          "title": "Plan a big or unattended job",
+          "steps": [
+            {
+              "id": "figure-it-out",
+              "skill": "pstack:figure-it-out"
+            },
+            {
+              "id": "show-me-your-work",
+              "skill": "pstack:show-me-your-work"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Design",
+      "routes": [
+        {
+          "title": "Settle the code shape",
+          "steps": [
+            {
+              "id": "architect",
+              "skill": "pstack:architect"
+            },
+            {
+              "id": "arena",
+              "skill": "pstack:arena"
+            },
+            {
+              "id": "design-interrogate",
+              "skill": "pstack:interrogate"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Build",
+      "routes": [
+        {
+          "title": "Write it test-first",
+          "steps": [
+            {
+              "id": "tdd",
+              "skill": "pstack:tdd"
+            },
+            {
+              "id": "typescript",
+              "skill": "pstack:typescript-best-practices"
+            }
+          ]
+        },
+        {
+          "title": "Clean up the diff",
+          "steps": [
+            {
+              "id": "deslop",
+              "skill": "pstack:deslop"
+            },
+            {
+              "id": "comments",
+              "skill": "pstack:no-comments"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Test",
+      "routes": [
+        {
+          "title": "Prove it on the real app",
+          "steps": [
+            {
+              "id": "verification",
+              "skill": "pstack:create-verification-skill"
+            },
+            {
+              "id": "swarm",
+              "skill": "pstack:swarm"
+            }
+          ]
+        },
+        {
+          "title": "Vet the change and the number",
+          "steps": [
+            {
+              "id": "blast",
+              "skill": "pstack:blast-radius"
+            },
+            {
+              "id": "numbers",
+              "skill": "pstack:benchmark-checklist"
+            }
+          ]
+        },
+        {
+          "title": "Attack the diff",
+          "steps": [
+            {
+              "id": "attack",
+              "skill": "pstack:interrogate"
+            },
+            {
+              "id": "quality",
+              "skill": "pstack:thermo-nuclear-code-quality-review"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
