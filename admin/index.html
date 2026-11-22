@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="flows-token" content="__FLOWS_TOKEN__">
+<title>Сеты</title>
+<style>
+:root {
+  --page: #f6f5f1; --panel: #ffffff; --sunken: #efeee9; --line: #dcdad2; --line-strong: #b9b6ab;
+  --text: #1d1d1b; --muted: #6a6861; --accent: #2f6fd0; --danger: #b3261e; --ok: #2e7d4f;
+  --hue0: #e9f1fc; --hue0-line: #7ea9e6; --hue1: #f0ecfd; --hue1-line: #a093e6;
+  --hue2: #e6f5ee; --hue2-line: #6cc3a0; --hue3: #fbeee2; --hue3-line: #e0a064;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #171716; --panel: #212120; --sunken: #2a2a28; --line: #3a3a37; --line-strong: #56554f;
+    --text: #ecebe6; --muted: #a3a199; --accent: #7fb0f5; --danger: #f2877f; --ok: #7fd0a2;
+    --hue0: #1c2c44; --hue0-line: #4f7fc2; --hue1: #2a2648; --hue1-line: #7468c4;
+    --hue2: #16332a; --hue2-line: #3f9273; --hue3: #3a2a1a; --hue3-line: #b07a43;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+header h1 { font-size: 16px; font-weight: 600; margin: 0; }
+header .grow { flex: 1; }
+main { display: grid; grid-template-columns: 270px minmax(0, 1fr) minmax(0, 470px); gap: 16px; padding: 16px 20px; align-items: start; }
+@media (max-width: 1150px) { main { grid-template-columns: 250px minmax(0, 1fr); } #right { grid-column: 1 / -1; } }
+@media (max-width: 700px) { main { grid-template-columns: minmax(0, 1fr); padding: 16px; } }
+section.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line-strong); border-radius: 7px; padding: 5px 11px; cursor: pointer; }
+button:hover { background: var(--sunken); }
+button.primary { background: var(--text); color: var(--page); border-color: var(--text); }
+button.primary:disabled { opacity: .45; cursor: default; }
+button.icon { padding: 3px 7px; line-height: 1.2; }
+button.danger { color: var(--danger); border-color: var(--line); }
+input[type=text], textarea, select { width: 100%; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 7px; padding: 6px 9px; }
+textarea { resize: vertical; min-height: 62px; }
+select { width: auto; }
+label.field { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+.muted { color: var(--muted); }
+.mono { font-family: var(--mono); font-size: 13px; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+ul.plain { list-style: none; margin: 0; padding: 0; }
+#sets li button { width: 100%; text-align: left; display: flex; align-items: center; gap: 8px; border-color: transparent; margin-bottom: 2px; }
+#sets li button.current { background: var(--sunken); border-color: var(--line-strong); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); flex: none; }
+.dot.on { background: var(--ok); } .dot.bad { background: var(--danger); }
+#palette { max-height: 46vh; overflow: auto; margin: 8px -4px 0; padding: 0 4px; }
+#palette h3 { font-size: 12px; margin: 10px 0 4px; color: var(--muted); font-weight: 600; }
+.skill { display: block; width: 100%; text-align: left; margin-bottom: 4px; padding: 4px 8px; border-color: var(--line); }
+.skill small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skill:disabled { opacity: .5; cursor: not-allowed; }
+.hue0 { background: var(--hue0); border-color: var(--hue0-line); } .hue1 { background: var(--hue1); border-color: var(--hue1-line); }
+.hue2 { background: var(--hue2); border-color: var(--hue2-line); } .hue3 { background: var(--hue3); border-color: var(--hue3-line); }
+.step { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; margin-bottom: 8px; background: var(--panel); }
+.step .head { display: flex; align-items: center; gap: 8px; }
+.step .number { color: var(--muted); min-width: 20px; }
+.chip { border: 1px solid; border-radius: 6px; padding: 1px 8px; font-family: var(--mono); font-size: 13px; }
+.chip.plain { border-color: var(--line-strong); font-family: inherit; }
+.step input[type=text] { margin-top: 8px; }
+.branches { margin-top: 8px; }
+#problems { color: var(--danger); margin: 10px 0 0; padding-left: 18px; }
+#preview { margin: 0; padding: 12px; background: var(--sunken); border-radius: 8px; font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#diagram { width: 100%; height: auto; display: block; }
+#diagram .box { stroke-width: 1; }
+#diagram text { fill: var(--text); font-size: 12px; }
+#diagram text.q { fill: var(--muted); font-style: italic; }
+#diagram text.edge { fill: var(--muted); font-size: 11px; }
+#diagram path.wire { fill: none; stroke: var(--line-strong); stroke-width: 1.3; }
+#diagram .arrowhead { fill: var(--line-strong); }
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: var(--page); padding: 8px 14px; border-radius: 8px; display: none; max-width: 90vw; }
+#toast.bad { background: var(--danger); color: #fff; }
+.empty { color: var(--muted); padding: 24px 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Сеты</h1>
+  <span class="muted" id="version"></span>
+  <span class="grow"></span>
+  <button id="reload" title="Перечитать скиллы из источников">Обновить скиллы</button>
+</header>
+<main>
+  <aside>
+    <section class="card">
+      <h2>Сеты</h2>
+      <ul class="plain" id="sets"></ul>
+      <button id="new" style="margin-top:8px">Новый сет</button>
+    </section>
+    <section class="card">
+      <h2>Скиллы</h2>
+      <input type="text" id="filter" placeholder="Найти скилл" aria-label="Найти скилл">
+      <div id="palette"></div>
+      <button id="add-text" style="margin-top:8px">Шаг без скилла</button>
+    </section>
+  </aside>
+  <div id="editor"></div>
+  <aside id="right">
+    <section class="card"><h2>Схема</h2><div id="diagram-holder"></div></section>
+    <section class="card"><h2>Что получит агент</h2><pre id="preview"></pre></section>
+  </aside>
+</main>
+<div id="toast" role="status"></div>
+<script>
+const TOKEN = document.querySelector('meta[name="flows-token"]').content;
+const HUES = 4, LABEL_LIMIT = 30, PREVIEW_DELAY_MS = 250, TOAST_MS = 4000;
+const $ = (id) => document.getElementById(id);
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clip = (text) => (text.length > LABEL_LIMIT ? text.slice(0, LABEL_LIMIT - 1) + '…' : text);
+
+let sources = [], saved = [], draft = null, savedCopy = '', isNew = false, previewTimer = 0, previewProblems = [];
+
+async function api(method, path, body) {
+  const response = await fetch(path, {
+    method,
+    headers: { 'X-Flows-Token': TOKEN, 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || response.statusText);
+  return data;
+}
+
+function toast(message, bad) {
+  const box = $('toast');
+  box.textContent = message;
+  box.className = bad ? 'bad' : '';
+  box.style.display = 'block';
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { box.style.display = 'none'; }, TOAST_MS);
+}
+
+const hueOf = (skill) => 'hue' + (Math.max(0, sources.findIndex((s) => s.plugin === (skill || '').split(':')[0])) % HUES);
+const isDirty = () => draft !== null && JSON.stringify(draft) !== savedCopy;
+const newId = () => { let id; do { id = 's' + Math.random().toString(36).slice(2, 6); } while (draft.steps.some((s) => s.id === id)); return id; };
+
+function applyState(state) {
+  sources = state.sources;
+  saved = state.sets;
+  $('version').textContent = 'плагин flows ' + state.version;
+  renderSets();
+  renderPalette();
+}
+
+function renderSets() {
+  const current = draft && !isNew ? draft.name : null;
+  $('sets').innerHTML = saved.map(({ set, problems }) =>
+    `<li><button data-open="${escapeHtml(set.name)}" class="${set.name === current ? 'current' : ''}">` +
+    `<span class="dot ${problems.length ? 'bad' : set.enabled ? 'on' : ''}" title="${problems.length ? 'есть ошибки' : set.enabled ? 'включён' : 'выключен'}"></span>` +
+    `<span class="mono">${escapeHtml(set.name)}</span></button></li>`).join('') ||
+    '<li class="muted">Пока нет ни одного.</li>';
+}
+
+function renderPalette() {
+  const needle = $('filter').value.trim().toLowerCase();
+  $('palette').innerHTML = sources.map((source, index) => {
+    const skills = source.skills.filter((skill) => !needle || skill.name.toLowerCase().includes(needle) || skill.description.toLowerCase().includes(needle));
+    if (!skills.length) return '';
+    return `<h3 title="${escapeHtml(source.origin)}">${escapeHtml(source.plugin)}</h3>` + skills.map((skill) =>
+      `<button class="skill hue${index % HUES}" data-add="${escapeHtml(skill.name)}" ${skill.locked ? 'disabled' : ''} ` +
+      `title="${escapeHtml(skill.locked ? 'Запускать может только пользователь. Снимите запрет в порте.' : skill.description)}">` +
+      `<span class="mono">${skill.locked ? '🔒 ' : ''}${escapeHtml(skill.name.split(':')[1])}</span><small>${escapeHtml(skill.description)}</small></button>`).join('');
+  }).join('') || '<div class="muted">Ничего не найдено.</div>';
+}
+
+function targetOptions(step, value) {
+  const options = [['next', 'дальше'], ...draft.steps.map((other, index) => [other.id, other.id === step.id ? 'повторить этот шаг' : 'к шагу ' + (index + 1)]), ['stop', 'стоп']];
+  return options.map(([key, label]) => `<option value="${escapeHtml(key)}" ${key === value ? 'selected' : ''}>${label}</option>`).join('');
+}
+
+function renderEditor() {
+  if (!draft) {
+    $('editor').innerHTML = '<section class="card"><div class="empty">Выберите сет слева или создайте новый.</div></section>';
+    $('diagram-holder').innerHTML = '';
+    $('preview').textContent = '';
+    return;
+  }
+  $('editor').innerHTML = `<section class="card">
+    <div class="row">
+      <div style="flex:1;min-width:180px"><label class="field" for="name" style="margin-top:0">Имя</label>
+      <input type="text" id="name" class="mono" value="${escapeHtml(draft.name)}" ${isNew ? '' : 'readonly'} placeholder="my-flow"></div>
+      <label class="row" style="margin-top:18px"><input type="checkbox" id="enabled" ${draft.enabled ? 'checked' : ''}> включён</label>
+    </div>
+    <label class="field" for="description">Когда запускать (это читает агент, пишите по-английски)</label>
+    <textarea id="description" placeholder="Take an idea to a pull request. Use when the user asks for my flow.">${escapeHtml(draft.description)}</textarea>
+    <label class="field">Шаги</label>
+    <div id="steps"></div>
+    <ul id="problems"></ul>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="save">Сохранить</button>
+      ${isNew ? '' : '<button id="copy">Дублировать</button><button class="danger" id="delete">Удалить</button>'}
+      <span class="muted" id="dirty"></span>
+    </div>
+  </section>`;
+  renderSteps();
+}
+
+function renderSteps() {
+  $('steps').innerHTML = draft.steps.map((step, index) => `<div class="step" data-step="${index}">
+    <div class="head">
+      <span class="number">${index + 1}.</span>
+      ${step.skill ? `<span class="chip ${hueOf(step.skill)}">${escapeHtml(step.skill)}</span>` : '<span class="chip plain">без скилла</span>'}
+      <span style="flex:1"></span>
+      <button class="icon" data-move="-1" aria-label="Выше" ${index ? '' : 'disabled'}>↑</button>
+      <button class="icon" data-move="1" aria-label="Ниже" ${index < draft.steps.length - 1 ? '' : 'disabled'}>↓</button>
+      <button class="icon danger" data-remove aria-label="Удалить шаг">✕</button>
+    </div>
+    <input type="text" data-field="note" value="${escapeHtml(step.note || '')}" placeholder="${step.skill ? 'Уточнение к шагу (необязательно)' : 'Что сделать на этом шаге'}" aria-label="Уточнение">
+    <input type="text" data-field="check" value="${escapeHtml(step.check || '')}" placeholder="Вопрос да/нет после шага, например: Do all tests pass?" aria-label="Вопрос да или нет">
+    ${step.check ? `<div class="row branches"><span class="muted">да →</span><select data-field="yes">${targetOptions(step, step.yes)}</select>
+      <span class="muted">нет →</span><select data-field="no">${targetOptions(step, step.no)}</select></div>` : ''}
+  </div>`).join('') || '<div class="muted">Добавьте скилл из списка слева.</div>';
+  changed();
+}
+
+function changed() {
+  $('dirty').textContent = isDirty() ? 'есть несохранённые изменения' : '';
+  renderDiagram();
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(refreshPreview, PREVIEW_DELAY_MS);
+}
+
+async function refreshPreview() {
+  if (!draft) return;
+  const asked = JSON.stringify(draft);
+  try {
+    const result = await api('POST', '/api/preview', draft);
+    if (!draft || JSON.stringify(draft) !== asked) return;
+    previewProblems = result.problems;
+    $('preview').textContent = result.markdown || 'Появится, когда не останется ошибок.';
+    $('problems').innerHTML = result.problems.map((problem) => `<li>${escapeHtml(problem)}</li>`).join('');
+    $('save').disabled = result.problems.length > 0;
+  } catch (error) { toast(error.message, true); }
+}
+
+function renderDiagram() {
+  const steps = draft.steps;
+  if (!steps.length) { $('diagram-holder').innerHTML = '<div class="muted">Появится вместе с первым шагом.</div>'; return; }
+  const BOX = 230, SIDE = 112, GAP = 30, PLAIN = 40, WITH_CHECK = 58, LANE_START = 22, LANE_STEP = 14, MAX_LANES = 5;
+  const heightOf = (step) => (step.check ? WITH_CHECK : PLAIN);
+  const tops = [];
+  let cursor = 12;
+  for (const step of steps) { tops.push(cursor); cursor += heightOf(step) + GAP; }
+  const middle = (index) => tops[index] + heightOf(steps[index]) / 2;
+  const centre = SIDE + BOX / 2, lanes = { 1: 0, [-1]: 0 };
+  let wires = '', boxes = '';
+  const wire = (path) => `<path class="wire" d="${path}" marker-end="url(#arrow)"/>`;
+  const label = (x, y, text, anchor) => `<text class="edge" x="${x}" y="${y}" text-anchor="${anchor}">${text}</text>`;
+  steps.forEach((step, index) => {
+    const bottom = tops[index] + heightOf(step), last = index === steps.length - 1;
+    const text = step.skill || step.note || '';
+    boxes += `<rect class="box ${step.skill ? hueOf(step.skill) : ''}" x="${SIDE}" y="${tops[index]}" width="${BOX}" height="${heightOf(step)}" rx="7" ` +
+      `style="fill:var(--${step.skill ? hueOf(step.skill) : 'panel'});stroke:var(--${step.skill ? hueOf(step.skill) + '-line' : 'line-strong'})"/>` +
+      `<text x="${SIDE + 10}" y="${tops[index] + 24}" ${step.skill ? 'font-family="ui-monospace, monospace"' : ''}>${index + 1}. ${escapeHtml(clip(text))}</text>` +
+      (step.check ? `<text class="q" x="${SIDE + 10}" y="${tops[index] + 44}">${escapeHtml(clip(step.check))}</text>` : '');
+    const edges = step.check ? [[step.yes, 'да', 1], [step.no, 'нет', -1]] : [['next', '', 0]];
+    for (const [target, name, side] of edges) {
+      if (target === 'next') {
+        if (!last) wires += wire(`M ${centre} ${bottom} V ${tops[index + 1] - 2}`);
+        else if (name) wires += wire(`M ${centre} ${bottom} V ${bottom + 16}`) + label(centre, bottom + 30, 'конец', 'middle');
+        if (name) wires += label(centre + 7, bottom + 16, name, 'start');
+        continue;
+      }
+      const edge = side === 1 ? SIDE + BOX : SIDE, anchor = side === 1 ? 'start' : 'end';
+      if (target === 'stop') {
+        wires += wire(`M ${edge} ${middle(index)} H ${edge + side * 40}`) + label(edge + side * 6, middle(index) - 5, name, anchor) + label(edge + side * 46, middle(index) + 4, 'стоп', anchor);
+        continue;
+      }
+      const goal = steps.findIndex((other) => other.id === target);
+      if (goal < 0) continue;
+      const lane = edge + side * (LANE_START + LANE_STEP * Math.min(lanes[side]++, MAX_LANES));
+      const from = middle(index) + (goal === index ? 10 : 6), to = middle(goal) - (goal === index ? 10 : 6);
+      wires += wire(`M ${edge} ${from} H ${lane} V ${to} H ${edge + side * 2}`) + label(edge + side * 6, goal === index ? from + 13 : from - 4, name, anchor);
+    }
+  });
+  const height = cursor - GAP + 40;
+  $('diagram-holder').innerHTML = `<svg id="diagram" viewBox="0 0 ${BOX + SIDE * 2} ${height}" role="img" aria-label="Схема шагов сета">` +
+    '<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="arrowhead" d="M0 0 L8 4 L0 8 z"/></marker></defs>' +
+    boxes + wires + '</svg>';
+}
+
+function openSet(set, asNew) {
+  draft = JSON.parse(JSON.stringify(set));
+  isNew = asNew;
+  savedCopy = asNew ? '' : JSON.stringify(draft);
+  renderSets();
+  renderEditor();
+}
+
+const mayLeave = () => !isDirty() || confirm('Изменения не сохранены. Уйти без сохранения?');
+
+async function save() {
+  try {
+    const result = await api('PUT', '/api/sets/' + encodeURIComponent(draft.name), draft);
+    const name = draft.name;
+    applyState(await api('GET', '/api/state'));
+    openSet(saved.find((entry) => entry.set.name === name).set, false);
+    toast(result.problems.length ? 'Сохранено, но плагин не пересобран: ' + result.problems[0] : 'Сохранено. Плагин flows ' + result.version, result.problems.length > 0);
+  } catch (error) { toast(error.message, true); }
+}
+
+async function remove() {
+  if (!confirm(`Удалить сет ${draft.name}?`)) return;
+  try {
+    await api('DELETE', '/api/sets/' + encodeURIComponent(draft.name));
+    draft = null;
+    applyState(await api('GET', '/api/state'));
+    renderEditor();
+    toast('Удалено.');
+  } catch (error) { toast(error.message, true); }
+}
+
+function addStep(step) {
+  if (!draft) { toast('Сначала выберите или создайте сет.', true); return; }
+  draft.steps.push({ id: newId(), ...step });
+  renderSteps();
+}
+
+function removeStep(index) {
+  const [gone] = draft.steps.splice(index, 1);
+  for (const step of draft.steps) for (const key of ['yes', 'no']) if (step[key] === gone.id) step[key] = key === 'yes' ? 'next' : 'stop';
+  renderSteps();
+}
+
+function editField(input) {
+  const index = Number(input.closest('.step').dataset.step), step = draft.steps[index], field = input.dataset.field;
+  const hadCheck = Boolean(step.check);
+  if (input.value.trim()) step[field] = input.value; else delete step[field];
+  if (field !== 'check' || hadCheck === Boolean(step.check)) { changed(); return; }
+  if (step.check) { step.yes = step.yes || 'next'; step.no = step.no || 'stop'; } else { delete step.yes; delete step.no; }
+  renderSteps();
+  const again = document.querySelector(`.step[data-step="${index}"] [data-field="check"]`);
+  again.focus();
+  again.setSelectionRange(again.value.length, again.value.length);
+}
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const data = button.dataset;
+  if (data.open) { if (mayLeave()) openSet(saved.find((entry) => entry.set.name === data.open).set, false); }
+  else if (data.add) addStep({ skill: data.add });
+  else if (button.id === 'add-text') addStep({ note: '' });
+  else if (button.id === 'new') { if (mayLeave()) openSet({ name: '', description: '', enabled: true, steps: [] }, true); }
+  else if (button.id === 'save') save();
+  else if (button.id === 'delete') remove();
+  else if (button.id === 'copy') { if (mayLeave()) openSet({ ...draft, name: '' }, true); }
+  else if (button.id === 'reload') api('POST', '/api/reload').then((state) => { applyState(state); if (draft) changed(); toast('Скиллы перечитаны.'); }).catch((error) => toast(error.message, true));
+  else if (data.move) {
+    const index = Number(button.closest('.step').dataset.step), other = index + Number(data.move);
+    [draft.steps[index], draft.steps[other]] = [draft.steps[other], draft.steps[index]];
+    renderSteps();
+  } else if ('remove' in data) removeStep(Number(button.closest('.step').dataset.step));
+});
+
+document.addEventListener('input', (event) => {
+  const input = event.target;
+  if (input.id === 'filter') renderPalette();
+  else if (!draft) return;
+  else if (input.id === 'name') { draft.name = input.value.trim(); changed(); }
+  else if (input.id === 'description') { draft.description = input.value; changed(); }
+  else if (input.id === 'enabled') { draft.enabled = input.checked; changed(); }
+  else if (input.dataset.field === 'note' || input.dataset.field === 'check') editField(input);
+});
+
+document.addEventListener('change', (event) => {
+  const select = event.target;
+  if (select.tagName !== 'SELECT' || !draft) return;
+  draft.steps[Number(select.closest('.step').dataset.step)][select.dataset.field] = select.value;
+  changed();
+});
+
+window.addEventListener('beforeunload', (event) => { if (isDirty()) event.preventDefault(); });
+
+api('GET', '/api/state').then((state) => { applyState(state); renderEditor(); }).catch((error) => toast(error.message, true));
+</script>
+</body>
+</html>

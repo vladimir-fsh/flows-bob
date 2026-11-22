@@ -1,0 +1,17 @@
+{
+  "name": "flows-bob",
+  "owner": {
+    "name": "vladimir-fsh"
+  },
+  "metadata": {
+    "description": "Playbooks assembled from other plugins' skills."
+  },
+  "plugins": [
+    {
+      "name": "flows",
+      "source": "./plugin",
+      "description": "Playbooks assembled from other plugins' skills: ordered steps that name the skills to run, with yes or no branches between them.",
+      "category": "productivity"
+    }
+  ]
+}

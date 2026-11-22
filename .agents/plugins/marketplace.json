@@ -1,0 +1,21 @@
+{
+  "name": "flows-bob",
+  "interface": {
+    "displayName": "flows-bob"
+  },
+  "plugins": [
+    {
+      "name": "flows",
+      "source": {
+        "source": "local",
+        "path": "./plugin"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL",
+        "products": ["CODEX"]
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

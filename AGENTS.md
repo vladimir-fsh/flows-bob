@@ -1,0 +1,10 @@
+# flows-bob
+
+Playbooks assembled from other plugins' skills. `sets/*.json` is the source; `plugin/skills/` is output, one skill per enabled set.
+
+- Change a set in `sets/<name>.json`, or in the admin page (`python3 scripts/admin.py`), then run `python3 scripts/flows.py build`. Edits made inside `plugin/skills/` are overwritten on the next build, and CI fails on them.
+- A step names a skill as `<plugin>:<skill>`. The plugins a set may draw from are listed in `sources.json`; a source is read from its sibling checkout (`local`) when that exists, otherwise from its repository.
+- `python3 scripts/flows.py check` fails when a set names a skill no source ships, or one that only the user can start. Fix the set, or unlock the skill in the port it comes from.
+- Steps point at each other by `id`, never by number, so reordering keeps every branch attached.
+- The wording every playbook shares lives in `INTRO` and `BRANCHING` in `scripts/flows.py`.
+- The build bumps the patch version in both manifests whenever the output changes. Bump minor or major by hand in both `plugin/.claude-plugin/plugin.json` and `plugin/.codex-plugin/plugin.json`.

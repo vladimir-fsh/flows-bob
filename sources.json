@@ -1,0 +1,14 @@
+[
+  {
+    "plugin": "matt",
+    "repository": "https://github.com/vladimir-fsh/matt-skills-bob.git",
+    "path": "plugin",
+    "local": "../matt-skills-bob"
+  },
+  {
+    "plugin": "pstack",
+    "repository": "https://github.com/vladimir-fsh/pstack-bob.git",
+    "path": "plugin",
+    "local": "../pstack-bob"
+  }
+]

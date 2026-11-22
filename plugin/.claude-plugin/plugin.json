@@ -1,0 +1,17 @@
+{
+  "name": "flows",
+  "displayName": "flows",
+  "version": "1.0.0",
+  "description": "Playbooks assembled from other plugins' skills. Each skill here is one set: ordered steps that name the skills to run, with yes or no branches between them.",
+  "author": {
+    "name": "vladimir-fsh"
+  },
+  "homepage": "https://github.com/vladimir-fsh/flows-bob",
+  "repository": "https://github.com/vladimir-fsh/flows-bob",
+  "license": "MIT",
+  "keywords": [
+    "playbooks",
+    "workflow",
+    "skills"
+  ]
+}

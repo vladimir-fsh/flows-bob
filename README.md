@@ -1,0 +1,46 @@
+# flows-bob
+
+Playbooks assembled from other plugins' skills, for Claude Code and Codex. A playbook is a set: ordered steps that name the skills to run, with yes or no questions that decide where to go next.
+
+Each enabled set becomes one skill of the `flows` plugin, such as `flows:matt-flow`.
+
+## Assemble a set
+
+```bash
+python3 scripts/admin.py
+```
+
+The page opens in the browser and listens on this machine only. Pick skills from the list on the left, order them, add a yes or no question to a step and choose where each answer leads. The right side shows the diagram and the exact text the agent will read. Saving writes `sets/<name>.json` and rebuilds the plugin.
+
+A set that is switched off stays in `sets/` and is left out of the plugin.
+
+Skills come from the plugins in [sources.json](sources.json):
+
+| Plugin | Repository |
+| --- | --- |
+| `matt` | [vladimir-fsh/matt-skills-bob](https://github.com/vladimir-fsh/matt-skills-bob) |
+| `pstack` | [vladimir-fsh/pstack-bob](https://github.com/vladimir-fsh/pstack-bob) |
+
+A skill with a lock can only be started by the user, so a set cannot name it. Unlock it in the port it comes from.
+
+## Install
+
+Install the source plugins first: a playbook only names their skills.
+
+```bash
+claude plugin marketplace add vladimir-fsh/flows-bob
+claude plugin install flows@flows-bob --scope user
+```
+
+```bash
+codex plugin marketplace add vladimir-fsh/flows-bob
+codex plugin add flows@flows-bob
+```
+
+## What a playbook cannot do
+
+The agent reads the playbook as text and decides each yes or no itself; nothing enforces the branch. Ask questions with an answer it can observe, such as "Do all tests pass?".
+
+## How it stays current
+
+A workflow checks every day that each skill a set names still exists in its source and can still be started by an agent. It fails when a source renamed, removed or locked one.
