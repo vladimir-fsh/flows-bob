@@ -1,0 +1,154 @@
+{
+  "name": "pstack-loop",
+  "description": "Learn the code, settle the shape with rival designs, build test-first and clean up, then prove, vet and attack the change, going back to the build until nothing breaks, with pstack's skills. Use when the user asks for the pstack loop.",
+  "enabled": true,
+  "stages": [
+    {
+      "title": "Plan",
+      "routes": [
+        {
+          "title": "Learn the code first",
+          "steps": [
+            {
+              "id": "how",
+              "skill": "pstack:how"
+            },
+            {
+              "id": "why",
+              "skill": "pstack:why"
+            },
+            {
+              "id": "teach",
+              "skill": "pstack:teach"
+            }
+          ]
+        },
+        {
+          "title": "Plan a big or unattended job",
+          "steps": [
+            {
+              "id": "figure",
+              "skill": "pstack:figure-it-out"
+            },
+            {
+              "id": "trail",
+              "skill": "pstack:show-me-your-work"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Design",
+      "routes": [
+        {
+          "title": "Settle the code shape",
+          "steps": [
+            {
+              "id": "architect",
+              "skill": "pstack:architect"
+            },
+            {
+              "id": "arena",
+              "skill": "pstack:arena"
+            },
+            {
+              "id": "design-attack",
+              "skill": "pstack:interrogate",
+              "note": "Scope: the design the arena picked. It only reports, so change the design for every finding it proves"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Build",
+      "routes": [
+        {
+          "title": "Write it test-first",
+          "steps": [
+            {
+              "id": "build",
+              "skill": "pstack:tdd",
+              "note": "Write a failing test for the behaviour to build, or for the finding that sent you back here, then make it pass"
+            },
+            {
+              "id": "typescript",
+              "skill": "pstack:typescript-best-practices",
+              "note": "Bring every .ts and .tsx file this change touched in line with it. Skip this step when the change touched none"
+            }
+          ]
+        },
+        {
+          "title": "Clean up the diff",
+          "steps": [
+            {
+              "id": "deslop",
+              "skill": "pstack:deslop"
+            },
+            {
+              "id": "comments",
+              "skill": "pstack:no-comments"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Test",
+      "routes": [
+        {
+          "title": "Prove it on the real app",
+          "steps": [
+            {
+              "id": "verification",
+              "skill": "pstack:create-verification-skill",
+              "note": "Skip this step when the repository already has a verification skill"
+            },
+            {
+              "id": "swarm",
+              "skill": "pstack:swarm",
+              "note": "Have the workers drive the app through this change with the verification skill",
+              "check": "Did the app behave as intended in every run",
+              "yes": "next",
+              "no": "build"
+            }
+          ]
+        },
+        {
+          "title": "Vet the change and the number",
+          "steps": [
+            {
+              "id": "blast",
+              "skill": "pstack:blast-radius",
+              "note": "Fix anything it shows the change breaks"
+            },
+            {
+              "id": "numbers",
+              "skill": "pstack:benchmark-checklist",
+              "note": "Skip this step when the change reports no speed or size number"
+            }
+          ]
+        },
+        {
+          "title": "Attack the diff",
+          "steps": [
+            {
+              "id": "attack",
+              "skill": "pstack:interrogate",
+              "note": "It only reports",
+              "check": "Did it find no bugs or problems",
+              "yes": "next",
+              "no": "build"
+            },
+            {
+              "id": "quality",
+              "skill": "pstack:thermo-nuclear-code-quality-review",
+              "note": "This is the final round, reached only when nothing breaks. Apply the restructurings worth making without changing behaviour"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

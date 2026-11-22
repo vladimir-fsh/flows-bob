@@ -1,0 +1,62 @@
+---
+name: pstack-loop
+description: "Learn the code, settle the shape with rival designs, build test-first and clean up, then prove, vet and attack the change, going back to the build until nothing breaks, with pstack's skills. Use when the user asks for the pstack loop."
+---
+
+Work through the stages in order. Put the stages on your todo list first, then each route's steps as you start it.
+
+In each stage, run every route that fits the task, top to bottom, and skip the others. A route under a heading fits when the heading describes the task; a route without one always runs. If no route of a stage fits, say so and go on to the next stage.
+
+A step that names a skill means: invoke that skill and follow it to its end before moving on. If the skill is not available, stop and tell the user which plugin to enable.
+
+At a question, answer yes or no from what you observed in this run, then follow that branch. Step numbers count within the route unless a stage is named. After a jump into another route, carry on from there in order: the rest of that route, the routes below it that fit, then the stages after it. If a question keeps sending you back to the same step and the last two rounds changed nothing, stop and tell the user what keeps failing.
+
+## Stage 1: Plan
+
+### Learn the code first
+
+1. Run `pstack:how`.
+2. Run `pstack:why`.
+3. Run `pstack:teach`.
+
+### Plan a big or unattended job
+
+1. Run `pstack:figure-it-out`.
+2. Run `pstack:show-me-your-work`.
+
+## Stage 2: Design
+
+### Settle the code shape
+
+1. Run `pstack:architect`.
+2. Run `pstack:arena`.
+3. Run `pstack:interrogate`. Scope: the design the arena picked. It only reports, so change the design for every finding it proves.
+
+## Stage 3: Build
+
+### Write it test-first
+
+1. Run `pstack:tdd`. Write a failing test for the behaviour to build, or for the finding that sent you back here, then make it pass.
+2. Run `pstack:typescript-best-practices`. Bring every .ts and .tsx file this change touched in line with it. Skip this step when the change touched none.
+
+### Clean up the diff
+
+1. Run `pstack:deslop`.
+2. Run `pstack:no-comments`.
+
+## Stage 4: Test
+
+### Prove it on the real app
+
+1. Run `pstack:create-verification-skill`. Skip this step when the repository already has a verification skill.
+2. Run `pstack:swarm`. Have the workers drive the app through this change with the verification skill. Did the app behave as intended in every run? If yes, this route is done. If no, go back to step 1 of "Write it test-first" in stage 3.
+
+### Vet the change and the number
+
+1. Run `pstack:blast-radius`. Fix anything it shows the change breaks.
+2. Run `pstack:benchmark-checklist`. Skip this step when the change reports no speed or size number.
+
+### Attack the diff
+
+1. Run `pstack:interrogate`. It only reports. Did it find no bugs or problems? If yes, go on to step 2. If no, go back to step 1 of "Write it test-first" in stage 3.
+2. Run `pstack:thermo-nuclear-code-quality-review`. This is the final round, reached only when nothing breaks. Apply the restructurings worth making without changing behaviour.
