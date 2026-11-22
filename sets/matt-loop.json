@@ -49,6 +49,11 @@
               "skill": "matt:to-spec"
             },
             {
+              "id": "spec-attack",
+              "skill": "pstack:interrogate",
+              "note": "Scope: the spec from step 1, as a design. It only reports, so update the spec for every finding it proves"
+            },
+            {
               "id": "tickets",
               "skill": "matt:to-tickets"
             }

@@ -28,7 +28,8 @@ At a question, answer yes or no from what you observed in this run, then follow 
 ## Stage 2: Spec
 
 1. Run `matt:to-spec`.
-2. Run `matt:to-tickets`.
+2. Run `pstack:interrogate`. Scope: the spec from step 1, as a design. It only reports, so update the spec for every finding it proves.
+3. Run `matt:to-tickets`.
 
 ## Stage 3: Build
 
