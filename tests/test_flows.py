@@ -144,6 +144,17 @@ class Generate(unittest.TestCase):
         self.assertEqual(list(flows.generate(playbooks)), ["on/SKILL.md"])
 
 
+class PluginsNamed(unittest.TestCase):
+    def test_names_only_the_plugins_whose_skills_the_sets_use(self):
+        playbooks = {
+            "one": playbook([{"id": "a", "skill": "matt:tdd"}, {"id": "b", "note": "Go"}]),
+            "two": playbook([{"id": "c", "skill": "pstack:arena"}]),
+            "broken": {"stages": "none"},
+        }
+        self.assertEqual(flows.plugins_named(playbooks), {"matt", "pstack"})
+        self.assertEqual(flows.plugins_named({"one": playbooks["one"]}), {"matt"})
+
+
 class Unquoted(unittest.TestCase):
     def test_yaml_scalars_lose_their_quotes_and_escapes(self):
         self.assertEqual(flows.unquoted('"Use for \\"how\\"."'), 'Use for "how".')

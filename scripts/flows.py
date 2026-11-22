@@ -103,8 +103,9 @@ def read_source(plugin, directory, origin):
     return {"plugin": plugin, "origin": origin, "skills": skills}
 
 
-def load_catalog(remote=False):
-    return [load_source(source, remote) for source in read_json(SOURCES)]
+def load_catalog(remote=False, only=None):
+    """Return every source's skills, or just those of the plugins named in only."""
+    return [load_source(source, remote) for source in read_json(SOURCES) if only is None or source["plugin"] in only]
 
 
 def skills_by_name(catalog):
@@ -122,6 +123,17 @@ def routes_of(playbook):
         for route_number, route in enumerate(routes if isinstance(routes, list) else [], start=1):
             if isinstance(route, dict):
                 yield stage_number, route_number, route
+
+
+def plugins_named(playbooks):
+    """Return the plugins whose skills these sets name, so a check reads no other source."""
+    return {
+        step["skill"].split(":")[0]
+        for playbook in playbooks.values() if isinstance(playbook, dict)
+        for _, _, route in routes_of(playbook)
+        for step in (route.get("steps") if isinstance(route.get("steps"), list) else [])
+        if isinstance(step, dict) and isinstance(step.get("skill"), str)
+    }
 
 
 def step_problems(steps, where, all_ids, skills):
@@ -355,7 +367,7 @@ def main():
     parser.add_argument("command", choices=("build", "check"))
     parser.add_argument("--remote", action="store_true", help="read sources from their repositories, not sibling checkouts")
     args = parser.parse_args()
-    catalog = load_catalog(args.remote)
+    catalog = load_catalog(args.remote, plugins_named(load_sets()))
     if args.command == "build":
         problems, version = build(catalog)
         if not problems:

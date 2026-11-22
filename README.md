@@ -43,4 +43,4 @@ The agent reads the playbook as text and decides each yes or no itself; nothing 
 
 ## How it stays current
 
-A workflow checks every day that each skill a set names still exists in its source and can still be started by an agent. It fails when a source renamed, removed or locked one.
+A workflow checks every day that each skill a set names still exists in its source and can still be started by an agent. It fails when a source renamed, removed or locked one. It reads only the sources that a set names. A private source repository cannot be read there, so a set that names its skills fails the check until that repository is public or the workflow is given a token.
