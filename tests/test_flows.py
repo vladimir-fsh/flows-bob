@@ -66,6 +66,23 @@ class ProblemsIn(unittest.TestCase):
         ])
 
 
+class ReservedSkills(unittest.TestCase):
+    FOLLOWING = {**SKILLS, "matt:teach": flows.Skill("matt:teach", "Teach.", True, True)}
+
+    def test_a_reserved_skill_can_be_named_when_its_port_follows_the_sets(self):
+        steps = [{"id": "a", "skill": "matt:teach"}]
+        self.assertEqual(flows.problems_in(playbook(steps), self.FOLLOWING), [])
+        self.assertEqual(flows.problems_in(playbook(steps), SKILLS), [
+            "stage 1, route 1, step 1: only the user can start `matt:teach`; unlock it in its port first",
+        ])
+
+    def test_a_skill_still_reserved_after_the_port_ran_is_reported(self):
+        playbooks = {"my-flow": playbook([{"id": "a", "skill": "matt:teach"}, {"id": "b", "skill": "matt:tdd"}])}
+        self.assertEqual(flows.reserved_skills(playbooks, self.FOLLOWING), [
+            "my-flow: `matt:teach` is reserved for the user; run scripts/flows.py build so its port opens it",
+        ])
+
+
 class Render(unittest.TestCase):
     def test_steps_read_as_numbered_instructions(self):
         steps = [{"id": "a", "skill": "matt:tdd", "note": "One ticket at a time"}, {"id": "b", "note": "Tidy up."}]

@@ -4,7 +4,8 @@ Playbooks assembled from other plugins' skills. `sets/*.json` is the source; `pl
 
 - Change a set in `sets/<name>.json`, or in the admin page (`python3 scripts/admin.py`), then run `python3 scripts/flows.py build`. Edits made inside `plugin/skills/` are overwritten on the next build, and CI fails on them.
 - A step names a skill as `<plugin>:<skill>`. The plugins a set may draw from are listed in `sources.json`; a source is read from its sibling checkout (`local`) when that exists, otherwise from its repository.
-- `python3 scripts/flows.py check` fails when a set names a skill no source ships, or one that only the user can start. Fix the set, or unlock the skill in the port it comes from.
+- `python3 scripts/flows.py check` fails when a set names a skill no source ships, or one that only the user can start.
+- A source with `port` in `sources.json` follows these sets: `build` reruns that script in the sibling checkout, which opens the skills the sets name and reserves the rest for the user. It edits the other repository's working tree, so commit there too. A source without `port` keeps its own locks.
 - A set is stages, a stage is routes, a route is steps. A route's title says when it fits; a stage with several routes needs a title on each.
 - Steps point at each other by `id`, never by number, so reordering keeps every branch attached. A branch (`yes`, `no`, or `then` on a step without a question) leads to `next`, `stop`, or any step of the set.
 - The wording every playbook shares lives in `INTRO` and `BRANCHING` in `scripts/flows.py`.

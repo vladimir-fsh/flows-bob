@@ -21,7 +21,7 @@ Skills come from the plugins in [sources.json](sources.json):
 | `matt` | [vladimir-fsh/matt-skills-bob](https://github.com/vladimir-fsh/matt-skills-bob) |
 | `pstack` | [vladimir-fsh/pstack-bob](https://github.com/vladimir-fsh/pstack-bob) |
 
-A skill with a lock can only be started by the user, so a set cannot name it. Unlock it in the port it comes from.
+A source with a `port` entry follows these sets: its repository decides from them which skills an agent may start. Saving a set reruns that port in its sibling checkout, so a skill you add is opened and one you no longer use goes back to being yours alone. The port's files change with it; commit both repositories. A skill with a closed lock comes from a source that does not follow the sets, and a set cannot name it.
 
 ## Install
 

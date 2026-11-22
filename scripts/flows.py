@@ -27,6 +27,7 @@ FRONTMATTER = re.compile(r"\A---\r?\n(.*?\r?\n)---\r?\n", re.DOTALL)
 LOCK = re.compile(r"^disable-model-invocation:[ \t]*true[ \t]*$", re.MULTILINE)
 DESCRIPTION = re.compile(r"^description:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
 FIXED_TARGETS = ("next", "stop")
+PORT_NEEDS_A_PERSON = 2
 INTRO = (
     "Work through the stages in order. Put the stages on your todo list first, then each route's steps as you start it.\n\n"
     "In each stage, run every route that fits the task, top to bottom, and skip the others. "
@@ -57,6 +58,8 @@ class Skill:
     name: str
     description: str
     locked: bool
+    # The skill's source follows these sets, so naming the skill is what unlocks it.
+    unlockable: bool = False
 
 
 def read_json(path):
@@ -79,19 +82,20 @@ def unquoted(scalar):
     return scalar
 
 
-def read_skill(plugin, path):
+def read_skill(plugin, path, follows_sets):
     frontmatter = FRONTMATTER.match(path.read_text(encoding="utf-8"))
     header = frontmatter.group(1) if frontmatter else ""
     description = DESCRIPTION.search(header)
     text = unquoted(description.group(1)) if description else ""
-    return Skill(f"{plugin}:{path.parent.name}", text, bool(LOCK.search(header)))
+    locked = bool(LOCK.search(header))
+    return Skill(f"{plugin}:{path.parent.name}", text, locked, locked and follows_sets)
 
 
 def load_source(source, remote=False):
     """Return one plugin's skills, from the sibling checkout when there is one."""
     local = ROOT / source["local"] / source["path"] if source.get("local") else None
     if local and local.is_dir() and not remote:
-        return read_source(source["plugin"], local, str(local.resolve()))
+        return read_source(source["plugin"], local, str(local.resolve()), follows_sets=bool(source.get("port")))
     with tempfile.TemporaryDirectory() as scratch:
         clone = subprocess.run(
             ["git", "clone", "--quiet", "--depth=1", source["repository"], scratch],
@@ -102,8 +106,8 @@ def load_source(source, remote=False):
         return read_source(source["plugin"], Path(scratch) / source["path"], source["repository"])
 
 
-def read_source(plugin, directory, origin):
-    skills = [read_skill(plugin, path) for path in sorted(directory.glob("skills/*/SKILL.md"))]
+def read_source(plugin, directory, origin, follows_sets=False):
+    skills = [read_skill(plugin, path, follows_sets) for path in sorted(directory.glob("skills/*/SKILL.md"))]
     if not skills:
         raise FlowsError(f"{origin} has no skills under {directory.name}/skills")
     return {"plugin": plugin, "origin": origin, "skills": skills}
@@ -158,7 +162,7 @@ def step_problems(steps, where, all_ids, skills):
         if isinstance(skill, str) and skill:
             if skill not in skills:
                 problems.append(f"{here}: `{skill}` is not a skill of any source")
-            elif skills[skill].locked:
+            elif skills[skill].locked and not skills[skill].unlockable:
                 problems.append(f"{here}: only the user can start `{skill}`; unlock it in its port first")
         if step.get("check"):
             targets = [step.get("yes"), step.get("no")]
@@ -369,15 +373,45 @@ def bump_version():
     return version
 
 
+def regenerate_ports():
+    """Rerun each sibling port that follows these sets, so it opens the skills they name; return what failed."""
+    problems = []
+    for source in read_json(SOURCES):
+        checkout = ROOT / source["local"] if source.get("local") else None
+        if not source.get("port") or not checkout or not (checkout / source["port"]).is_file():
+            continue
+        run = subprocess.run([sys.executable, str(checkout / source["port"])], cwd=checkout, capture_output=True, text=True)
+        if run.returncode:
+            detail = (run.stdout if run.returncode == PORT_NEEDS_A_PERSON else run.stderr).strip()
+            problems.append(f"the port of {source['plugin']} did not regenerate cleanly:\n{detail}")
+    return problems
+
+
+def reserved_skills(playbooks, skills):
+    """Name each skill a set uses that only the user can start."""
+    return [
+        f"{name}: `{step['skill']}` is reserved for the user; run scripts/flows.py build so its port opens it"
+        for name, playbook in playbooks.items()
+        for _, _, route in routes_of(playbook)
+        for step in route["steps"]
+        if step.get("skill") in skills and skills[step["skill"]].locked
+    ]
+
+
 def build(catalog):
-    """Rewrite plugin/skills from sets/; return the problems that stopped it and the plugin version."""
+    """Rewrite plugin/skills from sets/; return the problems that stopped it, the plugin version and the catalog."""
     playbooks = load_sets()
     problems = all_problems(playbooks, skills_by_name(catalog))
     if problems:
-        return problems, manifest_version()
+        return problems, manifest_version(), catalog
+    problems = regenerate_ports()
+    catalog = load_catalog()
+    problems += reserved_skills(playbooks, skills_by_name(catalog))
+    if problems:
+        return problems, manifest_version(), catalog
     files, before = generate(playbooks), generated_now()
     if files == before:
-        return [], manifest_version()
+        return [], manifest_version(), catalog
     if SKILLS.exists():
         shutil.rmtree(SKILLS)
     SKILLS.mkdir(parents=True)
@@ -385,12 +419,14 @@ def build(catalog):
         path = SKILLS / relative_path
         path.parent.mkdir(parents=True)
         path.write_text(text, encoding="utf-8")
-    return [], bump_version() if before else manifest_version()
+    return [], bump_version() if before else manifest_version(), catalog
 
 
 def check(catalog):
     playbooks = load_sets()
     problems = all_problems(playbooks, skills_by_name(catalog))
+    if not problems:
+        problems = reserved_skills(playbooks, skills_by_name(catalog))
     if not problems and generate(playbooks) != generated_now():
         problems.append("plugin/skills differs from what sets/ generates; run scripts/flows.py build")
     manifest_version()
@@ -408,7 +444,7 @@ def main():
     args = parser.parse_args()
     catalog = load_catalog(args.remote, plugins_named(load_sets()))
     if args.command == "build":
-        problems, version = build(catalog)
+        problems, version, _ = build(catalog)
         if not problems:
             print(f"plugin/skills is current, plugin version {version}.")
     else:

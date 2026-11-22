@@ -191,9 +191,9 @@ function renderPalette() {
     const skills = source.skills.filter((skill) => !needle || skill.name.toLowerCase().includes(needle) || skill.description.toLowerCase().includes(needle));
     if (!skills.length) return '';
     return `<h3 title="${escapeHtml(source.origin)}">${escapeHtml(source.plugin)}</h3>` + skills.map((skill) =>
-      `<button class="skill hue${index % HUES}" data-add="${escapeHtml(skill.name)}" ${skill.locked ? 'disabled' : ''} ` +
-      `title="${escapeHtml(skill.locked ? 'Запускать может только пользователь. Снимите запрет в порте.' : skill.description)}">` +
-      `<span class="mono">${skill.locked ? '🔒 ' : ''}${escapeHtml(skill.name.split(':')[1])}</span><small>${escapeHtml(skill.description)}</small></button>`).join('');
+      `<button class="skill hue${index % HUES}" data-add="${escapeHtml(skill.name)}" ${skill.locked && !skill.unlockable ? 'disabled' : ''} ` +
+      `title="${escapeHtml(!skill.locked ? skill.description : skill.unlockable ? 'Сейчас ручной. Станет доступен агенту, когда вы сохраните сет с ним. ' + skill.description : 'Запускать может только пользователь.')}">` +
+      `<span class="mono">${!skill.locked ? '' : skill.unlockable ? '🔓 ' : '🔒 '}${escapeHtml(skill.name.split(':')[1])}</span><small>${escapeHtml(skill.description)}</small></button>`).join('');
   }).join('') || '<div class="muted">Ничего не найдено.</div>';
 }
 

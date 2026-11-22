@@ -3,7 +3,8 @@
     "plugin": "matt",
     "repository": "https://github.com/vladimir-fsh/matt-skills-bob.git",
     "path": "plugin",
-    "local": "../matt-skills-bob"
+    "local": "../matt-skills-bob",
+    "port": "scripts/port.py"
   },
   {
     "plugin": "pstack",

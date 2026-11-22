@@ -70,7 +70,7 @@ class Admin:
         return self.state()
 
     def rebuilt(self):
-        problems, version = flows.build(self.catalog)
+        problems, version, self.catalog = flows.build(self.catalog)
         return {"problems": problems, "version": version}
 
 
