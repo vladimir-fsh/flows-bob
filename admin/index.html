@@ -26,8 +26,7 @@ body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.5 sy
 header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
 header h1 { font-size: 16px; font-weight: 600; margin: 0; }
 header .grow { flex: 1; }
-main { display: grid; grid-template-columns: 270px minmax(0, 1fr) minmax(0, 470px); gap: 16px; padding: 16px 20px; align-items: start; }
-@media (max-width: 1150px) { main { grid-template-columns: 250px minmax(0, 1fr); } #right { grid-column: 1 / -1; } }
+main { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 16px; padding: 16px 20px; align-items: start; }
 @media (max-width: 700px) { main { grid-template-columns: minmax(0, 1fr); padding: 16px; } }
 section.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
 h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; }
@@ -76,6 +75,21 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: var(--page); padding: 8px 14px; border-radius: 8px; display: none; max-width: 90vw; }
 #toast.bad { background: var(--danger); color: #fff; }
 .empty { color: var(--muted); padding: 24px 4px; }
+#board { display: flex; gap: 12px; align-items: flex-start; overflow-x: auto; padding-bottom: 8px; margin-bottom: 16px; }
+.stage { flex: 0 0 300px; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--stage); border-radius: 10px; padding: 10px; }
+.stage0 { --stage: #c2571a; } .stage1 { --stage: #7c4ddb; } .stage2 { --stage: #2f6fd0; } .stage3 { --stage: #2e7d4f; } .stage4 { --stage: #c0392b; }
+.stage .label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--stage); }
+.stage input.title { font-weight: 600; margin: 4px 0 8px; }
+.route { border: 1px dashed var(--line-strong); border-radius: 9px; padding: 8px; margin-bottom: 8px; cursor: pointer; }
+.route.selected { border: 2px solid var(--accent); padding: 7px; }
+.route .step { padding: 8px; margin: 8px 0 0; cursor: default; }
+.route .step input[type=text] { margin-top: 6px; }
+.route .branches select { max-width: 100%; }
+.add-stage { flex: 0 0 auto; align-self: stretch; min-width: 110px; border-style: dashed; }
+.small { font-size: 12px; }
+#diagram-holder { overflow-x: auto; }
+#diagram text.stage-title { font-weight: 600; font-size: 13px; }
+#diagram text.route-title { font-size: 12px; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -94,26 +108,30 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
     </section>
     <section class="card">
       <h2>Скиллы</h2>
+      <div class="muted small" style="margin-bottom:8px">Скилл добавляется в выделенный маршрут.</div>
       <input type="text" id="filter" placeholder="Найти скилл" aria-label="Найти скилл">
       <div id="palette"></div>
       <button id="add-text" style="margin-top:8px">Шаг без скилла</button>
     </section>
   </aside>
-  <div id="editor"></div>
-  <aside id="right">
+  <div>
+    <div id="editor"></div>
+    <div id="board"></div>
     <section class="card"><h2>Схема</h2><div id="diagram-holder"></div></section>
     <section class="card"><h2>Что получит агент</h2><pre id="preview"></pre></section>
-  </aside>
+  </div>
 </main>
 <div id="toast" role="status"></div>
 <script>
 const TOKEN = document.querySelector('meta[name="flows-token"]').content;
-const HUES = 4, LABEL_LIMIT = 30, PREVIEW_DELAY_MS = 250, TOAST_MS = 4000;
+const HUES = 4, STAGE_HUES = 5, PREVIEW_DELAY_MS = 250, TOAST_MS = 4000;
+const STAGE_COLOURS = ['#c2571a', '#7c4ddb', '#2f6fd0', '#2e7d4f', '#c0392b'];
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const clip = (text) => (text.length > LABEL_LIMIT ? text.slice(0, LABEL_LIMIT - 1) + '…' : text);
+const clip = (text, limit) => (text.length > limit ? text.slice(0, limit - 1) + '…' : text);
 
-let sources = [], saved = [], draft = null, savedCopy = '', isNew = false, previewTimer = 0, previewProblems = [];
+let sources = [], saved = [], draft = null, savedCopy = '', isNew = false, previewTimer = 0;
+let selected = { stage: 0, route: 0 };
 
 async function api(method, path, body) {
   const response = await fetch(path, {
@@ -137,7 +155,16 @@ function toast(message, bad) {
 
 const hueOf = (skill) => 'hue' + (Math.max(0, sources.findIndex((s) => s.plugin === (skill || '').split(':')[0])) % HUES);
 const isDirty = () => draft !== null && JSON.stringify(draft) !== savedCopy;
-const newId = () => { let id; do { id = 's' + Math.random().toString(36).slice(2, 6); } while (draft.steps.some((s) => s.id === id)); return id; };
+const allSteps = () => draft.stages.flatMap((stage) => stage.routes.flatMap((route) => route.steps));
+const newId = () => { let id; do { id = 's' + Math.random().toString(36).slice(2, 6); } while (allSteps().some((s) => s.id === id)); return id; };
+const selectedRoute = () => draft.stages[selected.stage]?.routes[selected.route];
+
+function placeOf(element) {
+  const stage = Number(element.closest('[data-stage]').dataset.stage);
+  const routeElement = element.closest('[data-route]'), stepElement = element.closest('[data-step]');
+  const route = routeElement ? Number(routeElement.dataset.route) : null;
+  return { stage, route, step: stepElement ? Number(stepElement.dataset.step) : null };
+}
 
 function applyState(state) {
   sources = state.sources;
@@ -168,14 +195,15 @@ function renderPalette() {
   }).join('') || '<div class="muted">Ничего не найдено.</div>';
 }
 
-function targetOptions(step, value) {
-  const options = [['next', 'дальше'], ...draft.steps.map((other, index) => [other.id, other.id === step.id ? 'повторить этот шаг' : 'к шагу ' + (index + 1)]), ['stop', 'стоп']];
+function targetOptions(route, step, value) {
+  const options = [['next', 'дальше'], ...route.steps.map((other, index) => [other.id, other.id === step.id ? 'повторить этот шаг' : 'к шагу ' + (index + 1)]), ['stop', 'стоп']];
   return options.map(([key, label]) => `<option value="${escapeHtml(key)}" ${key === value ? 'selected' : ''}>${label}</option>`).join('');
 }
 
 function renderEditor() {
   if (!draft) {
     $('editor').innerHTML = '<section class="card"><div class="empty">Выберите сет слева или создайте новый.</div></section>';
+    $('board').innerHTML = '';
     $('diagram-holder').innerHTML = '';
     $('preview').textContent = '';
     return;
@@ -188,8 +216,6 @@ function renderEditor() {
     </div>
     <label class="field" for="description">Когда запускать (это читает агент, пишите по-английски)</label>
     <textarea id="description" placeholder="Take an idea to a pull request. Use when the user asks for my flow.">${escapeHtml(draft.description)}</textarea>
-    <label class="field">Шаги</label>
-    <div id="steps"></div>
     <ul id="problems"></ul>
     <div class="row" style="margin-top:12px">
       <button class="primary" id="save">Сохранить</button>
@@ -197,24 +223,48 @@ function renderEditor() {
       <span class="muted" id="dirty"></span>
     </div>
   </section>`;
-  renderSteps();
+  renderBoard();
 }
 
-function renderSteps() {
-  $('steps').innerHTML = draft.steps.map((step, index) => `<div class="step" data-step="${index}">
+function stepHtml(route, step, index) {
+  return `<div class="step" data-step="${index}">
     <div class="head">
       <span class="number">${index + 1}.</span>
       ${step.skill ? `<span class="chip ${hueOf(step.skill)}">${escapeHtml(step.skill)}</span>` : '<span class="chip plain">без скилла</span>'}
       <span style="flex:1"></span>
-      <button class="icon" data-move="-1" aria-label="Выше" ${index ? '' : 'disabled'}>↑</button>
-      <button class="icon" data-move="1" aria-label="Ниже" ${index < draft.steps.length - 1 ? '' : 'disabled'}>↓</button>
-      <button class="icon danger" data-remove aria-label="Удалить шаг">✕</button>
+      <button class="icon" data-act="step-move" data-by="-1" aria-label="Шаг выше" ${index ? '' : 'disabled'}>↑</button>
+      <button class="icon" data-act="step-move" data-by="1" aria-label="Шаг ниже" ${index < route.steps.length - 1 ? '' : 'disabled'}>↓</button>
+      <button class="icon danger" data-act="step-remove" aria-label="Удалить шаг">✕</button>
     </div>
-    <input type="text" data-field="note" value="${escapeHtml(step.note || '')}" placeholder="${step.skill ? 'Уточнение к шагу (необязательно)' : 'Что сделать на этом шаге'}" aria-label="Уточнение">
-    <input type="text" data-field="check" value="${escapeHtml(step.check || '')}" placeholder="Вопрос да/нет после шага, например: Do all tests pass?" aria-label="Вопрос да или нет">
-    ${step.check ? `<div class="row branches"><span class="muted">да →</span><select data-field="yes">${targetOptions(step, step.yes)}</select>
-      <span class="muted">нет →</span><select data-field="no">${targetOptions(step, step.no)}</select></div>` : ''}
-  </div>`).join('') || '<div class="muted">Добавьте скилл из списка слева.</div>';
+    <input type="text" data-field="note" value="${escapeHtml(step.note || '')}" placeholder="${step.skill ? 'Уточнение (необязательно)' : 'Что сделать на этом шаге'}" aria-label="Уточнение">
+    <input type="text" data-field="check" value="${escapeHtml(step.check || '')}" placeholder="Вопрос да/нет: Do all tests pass?" aria-label="Вопрос да или нет">
+    ${step.check ? `<div class="row branches small"><span class="muted">да →</span><select data-field="yes">${targetOptions(route, step, step.yes)}</select>
+      <span class="muted">нет →</span><select data-field="no">${targetOptions(route, step, step.no)}</select></div>` : ''}
+  </div>`;
+}
+
+function renderBoard() {
+  const last = draft.stages.length - 1;
+  $('board').innerHTML = draft.stages.map((stage, stageIndex) => `<div class="stage stage${stageIndex % STAGE_HUES}" data-stage="${stageIndex}">
+    <div class="row">
+      <span class="label">Стадия ${stageIndex + 1}</span><span style="flex:1"></span>
+      <button class="icon" data-act="stage-move" data-by="-1" aria-label="Стадию левее" ${stageIndex ? '' : 'disabled'}>←</button>
+      <button class="icon" data-act="stage-move" data-by="1" aria-label="Стадию правее" ${stageIndex < last ? '' : 'disabled'}>→</button>
+      <button class="icon danger" data-act="stage-remove" aria-label="Удалить стадию">✕</button>
+    </div>
+    <input type="text" class="title" data-field="stage-title" value="${escapeHtml(stage.title || '')}" placeholder="Plan" aria-label="Название стадии">
+    ${stage.routes.map((route, routeIndex) => `<div class="route ${selected.stage === stageIndex && selected.route === routeIndex ? 'selected' : ''}" data-route="${routeIndex}">
+      <div class="row">
+        <span class="muted small">Маршрут ${routeIndex + 1}</span><span style="flex:1"></span>
+        <button class="icon" data-act="route-move" data-by="-1" aria-label="Маршрут выше" ${routeIndex ? '' : 'disabled'}>↑</button>
+        <button class="icon" data-act="route-move" data-by="1" aria-label="Маршрут ниже" ${routeIndex < stage.routes.length - 1 ? '' : 'disabled'}>↓</button>
+        <button class="icon danger" data-act="route-remove" aria-label="Удалить маршрут">✕</button>
+      </div>
+      <input type="text" data-field="route-title" style="margin-top:6px" value="${escapeHtml(route.title || '')}" placeholder="Когда подходит: Fix a hard bug" aria-label="Название маршрута">
+      ${route.steps.map((step, index) => stepHtml(route, step, index)).join('') || '<div class="muted small" style="margin-top:8px">Выделите маршрут и добавьте скилл слева.</div>'}
+    </div>`).join('')}
+    <button data-act="route-add" class="small">+ Маршрут</button>
+  </div>`).join('') + '<button class="add-stage" data-act="stage-add">+ Стадия</button>';
   changed();
 }
 
@@ -231,63 +281,82 @@ async function refreshPreview() {
   try {
     const result = await api('POST', '/api/preview', draft);
     if (!draft || JSON.stringify(draft) !== asked) return;
-    previewProblems = result.problems;
     $('preview').textContent = result.markdown || 'Появится, когда не останется ошибок.';
     $('problems').innerHTML = result.problems.map((problem) => `<li>${escapeHtml(problem)}</li>`).join('');
     $('save').disabled = result.problems.length > 0;
   } catch (error) { toast(error.message, true); }
 }
 
-function renderDiagram() {
-  const steps = draft.steps;
-  if (!steps.length) { $('diagram-holder').innerHTML = '<div class="muted">Появится вместе с первым шагом.</div>'; return; }
-  const BOX = 230, SIDE = 112, GAP = 30, PLAIN = 40, WITH_CHECK = 58, LANE_START = 22, LANE_STEP = 14, MAX_LANES = 5;
+const BOX = 184, SIDE = 58, GAP = 26, PLAIN = 36, WITH_CHECK = 54, LANE_START = 14, LANE_STEP = 10, MAX_LANES = 3;
+const COLUMN = BOX + SIDE * 2, STAGE_HEAD = 34, ROUTE_HEAD = 22, ROUTE_GAP = 22, STEP_LABEL = 22, QUESTION_LABEL = 27, TITLE_LABEL = 40;
+
+function drawRoute(steps, left, top) {
   const heightOf = (step) => (step.check ? WITH_CHECK : PLAIN);
   const tops = [];
-  let cursor = 12;
+  let cursor = top;
   for (const step of steps) { tops.push(cursor); cursor += heightOf(step) + GAP; }
   const middle = (index) => tops[index] + heightOf(steps[index]) / 2;
-  const centre = SIDE + BOX / 2, lanes = { 1: 0, [-1]: 0 };
-  let wires = '', boxes = '';
+  const boxLeft = left + SIDE, centre = boxLeft + BOX / 2, lanes = { 1: 0, [-1]: 0 };
+  let svg = '', tail = 0;
   const wire = (path) => `<path class="wire" d="${path}" marker-end="url(#arrow)"/>`;
   const label = (x, y, text, anchor) => `<text class="edge" x="${x}" y="${y}" text-anchor="${anchor}">${text}</text>`;
   steps.forEach((step, index) => {
     const bottom = tops[index] + heightOf(step), last = index === steps.length - 1;
-    const text = step.skill || step.note || '';
-    boxes += `<rect class="box ${step.skill ? hueOf(step.skill) : ''}" x="${SIDE}" y="${tops[index]}" width="${BOX}" height="${heightOf(step)}" rx="7" ` +
-      `style="fill:var(--${step.skill ? hueOf(step.skill) : 'panel'});stroke:var(--${step.skill ? hueOf(step.skill) + '-line' : 'line-strong'})"/>` +
-      `<text x="${SIDE + 10}" y="${tops[index] + 24}" ${step.skill ? 'font-family="ui-monospace, monospace"' : ''}>${index + 1}. ${escapeHtml(clip(text))}</text>` +
-      (step.check ? `<text class="q" x="${SIDE + 10}" y="${tops[index] + 44}">${escapeHtml(clip(step.check))}</text>` : '');
+    const hue = step.skill ? hueOf(step.skill) : null;
+    svg += `<rect class="box" x="${boxLeft}" y="${tops[index]}" width="${BOX}" height="${heightOf(step)}" rx="7" ` +
+      `style="fill:var(--${hue || 'panel'});stroke:var(--${hue ? hue + '-line' : 'line-strong'})"/>` +
+      `<text x="${boxLeft + 9}" y="${tops[index] + 22}" ${step.skill ? 'font-family="ui-monospace, monospace"' : ''}>${index + 1}. ${escapeHtml(clip(step.skill || step.note || '', STEP_LABEL))}</text>` +
+      (step.check ? `<text class="q" x="${boxLeft + 9}" y="${tops[index] + 41}">${escapeHtml(clip(step.check, QUESTION_LABEL))}</text>` : '');
     const edges = step.check ? [[step.yes, 'да', 1], [step.no, 'нет', -1]] : [['next', '', 0]];
     for (const [target, name, side] of edges) {
       if (target === 'next') {
-        if (!last) wires += wire(`M ${centre} ${bottom} V ${tops[index + 1] - 2}`);
-        else if (name) wires += wire(`M ${centre} ${bottom} V ${bottom + 16}`) + label(centre, bottom + 30, 'конец', 'middle');
-        if (name) wires += label(centre + 7, bottom + 16, name, 'start');
+        if (!last) svg += wire(`M ${centre} ${bottom} V ${tops[index + 1] - 2}`);
+        else if (name) { svg += wire(`M ${centre} ${bottom} V ${bottom + 14}`); tail = 18; }
+        if (name) svg += label(centre + 7, bottom + 13, name, 'start');
         continue;
       }
-      const edge = side === 1 ? SIDE + BOX : SIDE, anchor = side === 1 ? 'start' : 'end';
+      const edge = side === 1 ? boxLeft + BOX : boxLeft, anchor = side === 1 ? 'start' : 'end';
       if (target === 'stop') {
-        wires += wire(`M ${edge} ${middle(index)} H ${edge + side * 40}`) + label(edge + side * 6, middle(index) - 5, name, anchor) + label(edge + side * 46, middle(index) + 4, 'стоп', anchor);
+        svg += wire(`M ${edge} ${middle(index)} H ${edge + side * 22}`) + label(edge + side * 4, middle(index) - 5, name, anchor) + label(edge + side * 27, middle(index) + 4, 'стоп', anchor);
         continue;
       }
       const goal = steps.findIndex((other) => other.id === target);
       if (goal < 0) continue;
       const lane = edge + side * (LANE_START + LANE_STEP * Math.min(lanes[side]++, MAX_LANES));
-      const from = middle(index) + (goal === index ? 10 : 6), to = middle(goal) - (goal === index ? 10 : 6);
-      wires += wire(`M ${edge} ${from} H ${lane} V ${to} H ${edge + side * 2}`) + label(edge + side * 6, goal === index ? from + 13 : from - 4, name, anchor);
+      const from = middle(index) + (goal === index ? 9 : 6), to = middle(goal) - (goal === index ? 9 : 6);
+      svg += wire(`M ${edge} ${from} H ${lane} V ${to} H ${edge + side * 2}`) + label(edge + side * 4, goal === index ? from + 13 : from - 4, name, anchor);
     }
   });
-  const height = cursor - GAP + 40;
-  $('diagram-holder').innerHTML = `<svg id="diagram" viewBox="0 0 ${BOX + SIDE * 2} ${height}" role="img" aria-label="Схема шагов сета">` +
+  return { svg, bottom: (steps.length ? cursor - GAP : top) + tail };
+}
+
+function renderDiagram() {
+  if (!allSteps().length) { $('diagram-holder').innerHTML = '<div class="muted">Появится вместе с первым шагом.</div>'; return; }
+  let svg = '', height = 0;
+  draft.stages.forEach((stage, stageIndex) => {
+    const left = stageIndex * COLUMN, colour = STAGE_COLOURS[stageIndex % STAGE_HUES];
+    svg += `<text class="stage-title" x="${left + SIDE}" y="18" style="fill:${colour}">${stageIndex + 1}. ${escapeHtml(clip(stage.title || '', TITLE_LABEL - 8))}</text>`;
+    if (stageIndex) svg += `<path d="M ${left} 4 V 100000" style="stroke:var(--line);fill:none"/>`;
+    let cursor = STAGE_HEAD;
+    for (const route of stage.routes) {
+      if (route.title) { svg += `<text class="route-title" x="${left + SIDE}" y="${cursor + 12}" style="fill:${colour}">${escapeHtml(clip(route.title, TITLE_LABEL - 12))}</text>`; cursor += ROUTE_HEAD; }
+      const drawn = drawRoute(route.steps, left, cursor);
+      svg += drawn.svg;
+      cursor = drawn.bottom + ROUTE_GAP;
+    }
+    height = Math.max(height, cursor);
+  });
+  const width = draft.stages.length * COLUMN;
+  $('diagram-holder').innerHTML = `<svg id="diagram" viewBox="0 0 ${width} ${height}" style="width:${width}px;max-width:none" role="img" aria-label="Схема стадий сета">` +
     '<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="arrowhead" d="M0 0 L8 4 L0 8 z"/></marker></defs>' +
-    boxes + wires + '</svg>';
+    svg + '</svg>';
 }
 
 function openSet(set, asNew) {
   draft = JSON.parse(JSON.stringify(set));
   isNew = asNew;
   savedCopy = asNew ? '' : JSON.stringify(draft);
+  selected = { stage: 0, route: 0 };
   renderSets();
   renderEditor();
 }
@@ -297,9 +366,11 @@ const mayLeave = () => !isDirty() || confirm('Изменения не сохра
 async function save() {
   try {
     const result = await api('PUT', '/api/sets/' + encodeURIComponent(draft.name), draft);
-    const name = draft.name;
+    const name = draft.name, kept = selected;
     applyState(await api('GET', '/api/state'));
     openSet(saved.find((entry) => entry.set.name === name).set, false);
+    selected = kept;
+    renderBoard();
     toast(result.problems.length ? 'Сохранено, но плагин не пересобран: ' + result.problems[0] : 'Сохранено. Плагин flows ' + result.version, result.problems.length > 0);
   } catch (error) { toast(error.message, true); }
 }
@@ -317,61 +388,103 @@ async function remove() {
 
 function addStep(step) {
   if (!draft) { toast('Сначала выберите или создайте сет.', true); return; }
-  draft.steps.push({ id: newId(), ...step });
-  renderSteps();
+  const route = selectedRoute();
+  if (!route) { toast('Сначала добавьте стадию и выделите маршрут.', true); return; }
+  route.steps.push({ id: newId(), ...step });
+  renderBoard();
 }
 
-function removeStep(index) {
-  const [gone] = draft.steps.splice(index, 1);
-  for (const step of draft.steps) for (const key of ['yes', 'no']) if (step[key] === gone.id) step[key] = key === 'yes' ? 'next' : 'stop';
-  renderSteps();
+function removeStep(route, index) {
+  const [gone] = route.steps.splice(index, 1);
+  for (const step of route.steps) for (const key of ['yes', 'no']) if (step[key] === gone.id) step[key] = key === 'yes' ? 'next' : 'stop';
 }
 
-function editField(input) {
-  const index = Number(input.closest('.step').dataset.step), step = draft.steps[index], field = input.dataset.field;
+const swap = (list, index, by) => { [list[index], list[index + by]] = [list[index + by], list[index]]; };
+const holdsSteps = (routes) => routes.some((route) => route.steps.length);
+
+function act(button) {
+  const kind = button.dataset.act, by = Number(button.dataset.by || 0);
+  if (kind === 'stage-add') {
+    draft.stages.push({ title: '', routes: [{ steps: [] }] });
+    selected = { stage: draft.stages.length - 1, route: 0 };
+    return renderBoard();
+  }
+  const place = placeOf(button), stage = draft.stages[place.stage], route = place.route === null ? null : stage.routes[place.route];
+  if (kind === 'stage-move') { swap(draft.stages, place.stage, by); selected = { stage: place.stage + by, route: 0 }; }
+  else if (kind === 'stage-remove') {
+    if (holdsSteps(stage.routes) && !confirm('Удалить стадию вместе с её шагами?')) return;
+    draft.stages.splice(place.stage, 1);
+    selected = { stage: 0, route: 0 };
+  } else if (kind === 'route-add') { stage.routes.push({ steps: [] }); selected = { stage: place.stage, route: stage.routes.length - 1 }; }
+  else if (kind === 'route-move') { swap(stage.routes, place.route, by); selected = { stage: place.stage, route: place.route + by }; }
+  else if (kind === 'route-remove') {
+    if (holdsSteps([route]) && !confirm('Удалить маршрут вместе с его шагами?')) return;
+    stage.routes.splice(place.route, 1);
+    selected = { stage: place.stage, route: 0 };
+  } else if (kind === 'step-move') swap(route.steps, place.step, by);
+  else if (kind === 'step-remove') removeStep(route, place.step);
+  renderBoard();
+}
+
+function editStepField(input) {
+  const place = placeOf(input), step = draft.stages[place.stage].routes[place.route].steps[place.step], field = input.dataset.field;
   const hadCheck = Boolean(step.check);
   if (input.value.trim()) step[field] = input.value; else delete step[field];
   if (field !== 'check' || hadCheck === Boolean(step.check)) { changed(); return; }
   if (step.check) { step.yes = step.yes || 'next'; step.no = step.no || 'stop'; } else { delete step.yes; delete step.no; }
-  renderSteps();
-  const again = document.querySelector(`.step[data-step="${index}"] [data-field="check"]`);
+  renderBoard();
+  const again = document.querySelector(`[data-stage="${place.stage}"] [data-route="${place.route}"] [data-step="${place.step}"] [data-field="check"]`);
   again.focus();
   again.setSelectionRange(again.value.length, again.value.length);
 }
 
+function selectRouteOf(element) {
+  const routeElement = element.closest('.route');
+  if (!routeElement || !draft) return;
+  const place = placeOf(routeElement);
+  if (place.stage === selected.stage && place.route === selected.route) return;
+  selected = { stage: place.stage, route: place.route };
+  document.querySelectorAll('.route.selected').forEach((other) => other.classList.remove('selected'));
+  routeElement.classList.add('selected');
+}
+
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button');
-  if (!button) return;
+  if (!button) { selectRouteOf(event.target); return; }
   const data = button.dataset;
   if (data.open) { if (mayLeave()) openSet(saved.find((entry) => entry.set.name === data.open).set, false); }
   else if (data.add) addStep({ skill: data.add });
   else if (button.id === 'add-text') addStep({ note: '' });
-  else if (button.id === 'new') { if (mayLeave()) openSet({ name: '', description: '', enabled: true, steps: [] }, true); }
+  else if (button.id === 'new') { if (mayLeave()) openSet({ name: '', description: '', enabled: true, stages: [{ title: '', routes: [{ steps: [] }] }] }, true); }
   else if (button.id === 'save') save();
   else if (button.id === 'delete') remove();
   else if (button.id === 'copy') { if (mayLeave()) openSet({ ...draft, name: '' }, true); }
   else if (button.id === 'reload') api('POST', '/api/reload').then((state) => { applyState(state); if (draft) changed(); toast('Скиллы перечитаны.'); }).catch((error) => toast(error.message, true));
-  else if (data.move) {
-    const index = Number(button.closest('.step').dataset.step), other = index + Number(data.move);
-    [draft.steps[index], draft.steps[other]] = [draft.steps[other], draft.steps[index]];
-    renderSteps();
-  } else if ('remove' in data) removeStep(Number(button.closest('.step').dataset.step));
+  else if (data.act && draft) act(button);
 });
 
+document.addEventListener('focusin', (event) => selectRouteOf(event.target));
+
 document.addEventListener('input', (event) => {
-  const input = event.target;
+  const input = event.target, field = input.dataset.field;
   if (input.id === 'filter') renderPalette();
   else if (!draft) return;
   else if (input.id === 'name') { draft.name = input.value.trim(); changed(); }
   else if (input.id === 'description') { draft.description = input.value; changed(); }
   else if (input.id === 'enabled') { draft.enabled = input.checked; changed(); }
-  else if (input.dataset.field === 'note' || input.dataset.field === 'check') editField(input);
+  else if (field === 'stage-title') { draft.stages[placeOf(input).stage].title = input.value; changed(); }
+  else if (field === 'route-title') {
+    const place = placeOf(input), route = draft.stages[place.stage].routes[place.route];
+    if (input.value.trim()) route.title = input.value; else delete route.title;
+    changed();
+  } else if (field === 'note' || field === 'check') editStepField(input);
 });
 
 document.addEventListener('change', (event) => {
   const select = event.target;
   if (select.tagName !== 'SELECT' || !draft) return;
-  draft.steps[Number(select.closest('.step').dataset.step)][select.dataset.field] = select.value;
+  const place = placeOf(select);
+  draft.stages[place.stage].routes[place.route].steps[place.step][select.dataset.field] = select.value;
   changed();
 });
 

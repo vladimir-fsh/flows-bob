@@ -1,17 +1,73 @@
 ---
 name: matt-flow
-description: "Take an idea through a grilled plan, a spec, tickets, the build and a review to a pull request, using Matt Pocock's skills. Use when the user asks for the Matt flow."
+description: "Take work from an idea to a pull request in five stages (plan, design, build, test, deploy) with Matt Pocock's skills. Use when the user asks for the Matt flow."
 ---
 
-Follow these steps in order. Put them on your todo list first, one item per step.
+Work through the stages in order. Put the stages on your todo list first, then each route's steps as you start it.
+
+In each stage, run every route that fits the task, top to bottom, and skip the others. A route under a heading fits when the heading describes the task; a route without one always runs. If no route of a stage fits, say so and go on to the next stage.
 
 A step that names a skill means: invoke that skill and follow it to its end before moving on. If the skill is not available, stop and tell the user which plugin to enable.
 
-At a question, answer yes or no from what you observed in this run, then follow that branch. If a branch sends you to the same step a third time, stop and tell the user what keeps failing.
+At a question, answer yes or no from what you observed in this run, then follow that branch. Step numbers count within the route. If a branch sends you to the same step a third time, stop and tell the user what keeps failing.
+
+## Stage 1: Plan
+
+### Get answers you lack
+
+1. Run `matt:research`.
+2. Run `matt:to-questionnaire`.
+
+### Sharpen the idea into tickets
 
 1. Run `matt:grill-with-docs`.
 2. Run `matt:to-spec`.
 3. Run `matt:to-tickets`.
-4. Run `matt:implement-spec`.
-5. Run `matt:code-review`. Fix every issue it raises. Did this review raise no issues? If yes, go on to step 6. If no, repeat this step.
-6. Run `matt:pr`.
+
+### Chart a huge foggy job
+
+1. Run `matt:wayfinder`.
+2. Run `matt:to-spec`.
+
+## Stage 2: Design
+
+### Try it with throwaway code
+
+1. Run `matt:handoff`.
+2. Run `matt:prototype`.
+
+### Pick the words and the shape
+
+1. Run `matt:domain-modeling`.
+2. Run `matt:codebase-design`.
+
+## Stage 3: Build
+
+### Build one piece
+
+1. Run `matt:implement`.
+
+### Build the whole spec
+
+1. Run `matt:implement-spec`.
+
+### Fix a hard bug
+
+1. Run `matt:diagnosing-bugs`.
+2. Run `matt:tdd`.
+
+## Stage 4: Test
+
+### Check the change
+
+1. Run `matt:code-review`. Fix every issue it raises. Did this review raise no issues? If yes, this route is done. If no, repeat this step.
+
+## Stage 5: Deploy
+
+### Open the pull request
+
+1. Run `matt:pr`.
+
+### Do the human-only steps
+
+1. Run `matt:wizard`.

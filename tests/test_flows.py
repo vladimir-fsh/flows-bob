@@ -14,11 +14,16 @@ SKILLS = {
 
 
 def playbook(steps, **changes):
-    return {"name": "my-flow", "description": "Use when asked.", "enabled": True, "steps": steps, **changes}
+    """A set with one stage whose only route is these steps."""
+    return staged([{"title": "Build", "routes": [{"steps": steps}]}], **changes)
+
+
+def staged(stages, **changes):
+    return {"name": "my-flow", "description": "Use when asked.", "enabled": True, "stages": stages, **changes}
 
 
 def body(markdown):
-    return markdown.split("\n\n")[-1]
+    return markdown.split("## Stage 1: Build\n\n")[-1]
 
 
 class ProblemsIn(unittest.TestCase):
@@ -37,7 +42,8 @@ class ProblemsIn(unittest.TestCase):
             "description: say on one line when to run this set",
             "enabled: true or false",
         ])
-        self.assertEqual(flows.problems_in(playbook([]), SKILLS), ["steps: add at least one step"])
+        self.assertEqual(flows.problems_in(playbook([]), SKILLS), ["stage 1, route 1: add at least one step"])
+        self.assertEqual(flows.problems_in(staged([]), SKILLS), ["stages: add at least one stage"])
         self.assertEqual(flows.problems_in([], SKILLS), ["a set is a JSON object"])
 
     def test_each_broken_step_is_named_by_its_number(self):
@@ -50,13 +56,13 @@ class ProblemsIn(unittest.TestCase):
             {"id": "a", "note": "Twice"},
         ]
         self.assertEqual(flows.problems_in(playbook(steps), SKILLS), [
-            "step 1: needs an id no other step has",
-            "step 1: `matt:gone` is not a skill of any source",
-            "step 2: only the user can start `matt:teach`; unlock it in its port first",
-            "step 3: name a skill or write an instruction",
-            "step 4: yes and no lead to the same place",
-            "step 5: yes and no each lead to next, stop, or another step",
-            "step 6: needs an id no other step has",
+            "stage 1, route 1, step 1: needs an id no other step has",
+            "stage 1, route 1, step 1: `matt:gone` is not a skill of any source",
+            "stage 1, route 1, step 2: only the user can start `matt:teach`; unlock it in its port first",
+            "stage 1, route 1, step 3: name a skill or write an instruction",
+            "stage 1, route 1, step 4: yes and no lead to the same place",
+            "stage 1, route 1, step 5: yes and no each lead to next, stop, or a step of this route",
+            "stage 1, route 1, step 6: needs an id no other step has",
         ])
 
 
@@ -78,7 +84,7 @@ class Render(unittest.TestCase):
         self.assertEqual(body(markdown), (
             "1. Run `matt:tdd`. Green? If yes, skip to step 3. If no, repeat this step.\n"
             "2. Tidy up. Clean? If yes, go on to step 3. If no, stop and report to the user.\n"
-            "3. Run `matt:pr`. Approved? If yes, you are done. If no, go back to step 1.\n"
+            "3. Run `matt:pr`. Approved? If yes, this route is done. If no, go back to step 1.\n"
         ))
         self.assertIn("At a question", markdown)
 
@@ -87,11 +93,48 @@ class Render(unittest.TestCase):
         self.assertIn('description: "Use for \\"my flow\\": always."\n', markdown)
 
 
+class Stages(unittest.TestCase):
+    ROUTES = [
+        {"title": "Build one piece", "steps": [{"id": "a", "skill": "matt:tdd", "check": "Green?", "yes": "next", "no": "a"}]},
+        {"title": "Ship it", "steps": [{"id": "b", "skill": "matt:pr"}]},
+    ]
+
+    def test_stages_and_titled_routes_become_headings(self):
+        stages = [{"title": "Build", "routes": self.ROUTES}, {"title": "Deploy", "routes": [{"steps": [{"id": "c", "note": "Tell the user"}]}]}]
+        markdown = flows.render(flows.normalised(staged(stages)))
+        self.assertEqual(body(markdown), (
+            "### Build one piece\n\n1. Run `matt:tdd`. Green? If yes, this route is done. If no, repeat this step.\n\n"
+            "### Ship it\n\n1. Run `matt:pr`.\n\n"
+            "## Stage 2: Deploy\n\n1. Tell the user.\n"
+        ))
+
+    def test_routes_need_titles_once_a_stage_has_several(self):
+        untitled = [{"steps": route["steps"]} for route in self.ROUTES]
+        self.assertEqual(flows.problems_in(staged([{"title": "", "routes": untitled}]), SKILLS), [
+            "stage 1: give it a title",
+            "stage 1, route 1: give it a title that says when it fits; the stage has several routes",
+            "stage 1, route 2: give it a title that says when it fits; the stage has several routes",
+        ])
+        self.assertEqual(flows.problems_in(staged([{"title": "Build", "routes": []}]), SKILLS), ["stage 1: add at least one route"])
+
+    def test_a_branch_cannot_leave_its_route_and_ids_are_unique_across_routes(self):
+        routes = [
+            {"title": "One", "steps": [{"id": "a", "note": "Go", "check": "Ok?", "yes": "b", "no": "stop"}]},
+            {"title": "Two", "steps": [{"id": "b", "note": "Go"}, {"id": "a", "note": "Again"}]},
+        ]
+        self.assertEqual(flows.problems_in(staged([{"title": "Build", "routes": routes}]), SKILLS), [
+            "stage 1, route 1, step 1: needs an id no other step has",
+            "stage 1, route 1, step 1: yes and no each lead to next, stop, or a step of this route",
+            "stage 1, route 2, step 2: needs an id no other step has",
+        ])
+
+
 class Normalised(unittest.TestCase):
     def test_empty_fields_and_branches_without_a_question_are_dropped(self):
         steps = [{"id": " a ", "skill": "matt:tdd", "note": "", "check": "", "yes": "next", "no": "stop", "extra": 1}]
-        self.assertEqual(flows.normalised(playbook(steps, description="  Use   when asked. "))["steps"], [{"id": "a", "skill": "matt:tdd"}])
-        self.assertEqual(flows.normalised(playbook(steps, description="  Use   when asked. "))["description"], "Use when asked.")
+        clean = flows.normalised(playbook(steps, description="  Use   when asked. "))
+        self.assertEqual(clean["stages"], [{"title": "Build", "routes": [{"steps": [{"id": "a", "skill": "matt:tdd"}]}]}])
+        self.assertEqual(clean["description"], "Use when asked.")
 
 
 class Generate(unittest.TestCase):

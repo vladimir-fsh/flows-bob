@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Turn the sets in sets/ into the playbook skills of the flows plugin.
 
-A set is one JSON file: when to run it, and steps that name skills from the
-plugins in sources.json. plugin/skills/ is output, one skill per enabled set.
+A set is one JSON file: when to run it, and stages whose routes are steps that
+name skills from the plugins in sources.json. plugin/skills/ is output, one
+skill per enabled set.
 """
 
 import argparse
@@ -27,12 +28,16 @@ LOCK = re.compile(r"^disable-model-invocation:[ \t]*true[ \t]*$", re.MULTILINE)
 DESCRIPTION = re.compile(r"^description:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
 FIXED_TARGETS = ("next", "stop")
 INTRO = (
-    "Follow these steps in order. Put them on your todo list first, one item per step.\n\n"
+    "Work through the stages in order. Put the stages on your todo list first, then each route's steps as you start it.\n\n"
+    "In each stage, run every route that fits the task, top to bottom, and skip the others. "
+    "A route under a heading fits when the heading describes the task; a route without one always runs. "
+    "If no route of a stage fits, say so and go on to the next stage.\n\n"
     "A step that names a skill means: invoke that skill and follow it to its end before moving on. "
     "If the skill is not available, stop and tell the user which plugin to enable."
 )
 BRANCHING = (
     "At a question, answer yes or no from what you observed in this run, then follow that branch. "
+    "Step numbers count within the route. "
     "If a branch sends you to the same step a third time, stop and tell the user what keeps failing."
 )
 
@@ -110,6 +115,42 @@ def is_line(value):
     return isinstance(value, str) and bool(value.strip()) and "\n" not in value and "\r" not in value
 
 
+def routes_of(playbook):
+    """Yield (stage number, route number, route) for the well-formed part of a set."""
+    for stage_number, stage in enumerate(playbook.get("stages") or [], start=1):
+        routes = stage.get("routes") if isinstance(stage, dict) else None
+        for route_number, route in enumerate(routes if isinstance(routes, list) else [], start=1):
+            if isinstance(route, dict):
+                yield stage_number, route_number, route
+
+
+def step_problems(steps, where, all_ids, skills):
+    problems = []
+    ids = [step.get("id") for step in steps]
+    for number, step in enumerate(steps, start=1):
+        here = f"{where}, step {number}"
+        if not is_line(step.get("id")) or all_ids.count(step["id"]) > 1:
+            problems.append(f"{here}: needs an id no other step has")
+        for key in ("skill", "note", "check"):
+            if step.get(key) and not is_line(step[key]):
+                problems.append(f"{here}: {key} is one line of text")
+        skill = step.get("skill")
+        if not skill and not step.get("note"):
+            problems.append(f"{here}: name a skill or write an instruction")
+        if isinstance(skill, str) and skill:
+            if skill not in skills:
+                problems.append(f"{here}: `{skill}` is not a skill of any source")
+            elif skills[skill].locked:
+                problems.append(f"{here}: only the user can start `{skill}`; unlock it in its port first")
+        if step.get("check"):
+            targets = [step.get("yes"), step.get("no")]
+            if any(not isinstance(target, str) or (target not in FIXED_TARGETS and target not in ids) for target in targets):
+                problems.append(f"{here}: yes and no each lead to next, stop, or a step of this route")
+            elif targets[0] == targets[1]:
+                problems.append(f"{here}: yes and no lead to the same place")
+    return problems
+
+
 def problems_in(playbook, skills):
     """Return what stops this set from becoming a playbook, in the order a reader fixes it."""
     if not isinstance(playbook, dict):
@@ -122,50 +163,69 @@ def problems_in(playbook, skills):
         problems.append("description: say on one line when to run this set")
     if not isinstance(playbook.get("enabled"), bool):
         problems.append("enabled: true or false")
-    steps = playbook.get("steps")
-    if not isinstance(steps, list) or not steps or not all(isinstance(step, dict) for step in steps):
-        return problems + ["steps: add at least one step"]
-    ids = [step.get("id") for step in steps]
-    for number, step in enumerate(steps, start=1):
-        where = f"step {number}"
-        if not is_line(step.get("id")) or ids.count(step["id"]) > 1:
-            problems.append(f"{where}: needs an id no other step has")
-        for key in ("skill", "note", "check"):
-            if step.get(key) and not is_line(step[key]):
-                problems.append(f"{where}: {key} is one line of text")
-        skill = step.get("skill")
-        if not skill and not step.get("note"):
-            problems.append(f"{where}: name a skill or write an instruction")
-        if isinstance(skill, str) and skill:
-            if skill not in skills:
-                problems.append(f"{where}: `{skill}` is not a skill of any source")
-            elif skills[skill].locked:
-                problems.append(f"{where}: only the user can start `{skill}`; unlock it in its port first")
-        if step.get("check"):
-            targets = [step.get("yes"), step.get("no")]
-            if any(not isinstance(target, str) or (target not in FIXED_TARGETS and target not in ids) for target in targets):
-                problems.append(f"{where}: yes and no each lead to next, stop, or another step")
-            elif targets[0] == targets[1]:
-                problems.append(f"{where}: yes and no lead to the same place")
+    stages = playbook.get("stages")
+    if not isinstance(stages, list) or not stages:
+        return problems + ["stages: add at least one stage"]
+    all_ids = [
+        step.get("id") for _, _, route in routes_of(playbook)
+        for step in (route.get("steps") if isinstance(route.get("steps"), list) else []) if isinstance(step, dict)
+    ]
+    for stage_number, stage in enumerate(stages, start=1):
+        where = f"stage {stage_number}"
+        if not isinstance(stage, dict) or not is_line(stage.get("title")):
+            problems.append(f"{where}: give it a title")
+        routes = stage.get("routes") if isinstance(stage, dict) else None
+        if not isinstance(routes, list) or not routes or not all(isinstance(route, dict) for route in routes):
+            problems.append(f"{where}: add at least one route")
+            continue
+        for route_number, route in enumerate(routes, start=1):
+            here = f"{where}, route {route_number}"
+            title = route.get("title")
+            if title and not is_line(title):
+                problems.append(f"{here}: the title is one line of text")
+            elif not title and len(routes) > 1:
+                problems.append(f"{here}: give it a title that says when it fits; the stage has several routes")
+            steps = route.get("steps")
+            if not isinstance(steps, list) or not steps or not all(isinstance(step, dict) for step in steps):
+                problems.append(f"{here}: add at least one step")
+            else:
+                problems += step_problems(steps, here, all_ids, skills)
     return problems
+
+
+def tidy(text):
+    return " ".join(text.split())
+
+
+def normalised_step(step):
+    clean = {"id": step["id"].strip()}
+    for key in ("skill", "note", "check"):
+        if step.get(key):
+            clean[key] = tidy(step[key])
+    if "check" in clean:
+        clean["yes"], clean["no"] = step["yes"], step["no"]
+    return clean
 
 
 def normalised(playbook):
     """Return a valid set in the one shape written to disk."""
-    steps = []
-    for step in playbook["steps"]:
-        clean = {"id": step["id"].strip()}
-        for key in ("skill", "note", "check"):
-            if step.get(key):
-                clean[key] = " ".join(step[key].split())
-        if "check" in clean:
-            clean["yes"], clean["no"] = step["yes"], step["no"]
-        steps.append(clean)
     return {
         "name": playbook["name"],
-        "description": " ".join(playbook["description"].split()),
+        "description": tidy(playbook["description"]),
         "enabled": playbook["enabled"],
-        "steps": steps,
+        "stages": [
+            {
+                "title": tidy(stage["title"]),
+                "routes": [
+                    {
+                        **({"title": tidy(route["title"])} if route.get("title") else {}),
+                        "steps": [normalised_step(step) for step in route["steps"]],
+                    }
+                    for route in stage["routes"]
+                ],
+            }
+            for stage in playbook["stages"]
+        ],
     }
 
 
@@ -174,20 +234,17 @@ def sentence(text):
 
 
 def branch(target, index, ids):
-    last = index == len(ids) - 1
     if target == "stop":
         return "stop and report to the user"
     if target == "next":
-        return "you are done" if last else f"go on to step {index + 2}"
+        return "this route is done" if index == len(ids) - 1 else f"go on to step {index + 2}"
     goal = ids.index(target)
     if goal == index:
         return "repeat this step"
     return f"{'go back' if goal < index else 'skip'} to step {goal + 1}"
 
 
-def render(playbook):
-    """Return the SKILL.md of a valid, normalised set."""
-    steps = playbook["steps"]
+def render_steps(steps):
     ids = [step["id"] for step in steps]
     lines = []
     for index, step in enumerate(steps):
@@ -198,9 +255,22 @@ def render(playbook):
             question = step["check"] if step["check"][-1] == "?" else step["check"].rstrip(".!") + "?"
             parts.append(f"{question} If yes, {branch(step['yes'], index, ids)}. If no, {branch(step['no'], index, ids)}.")
         lines.append(f"{index + 1}. {' '.join(parts)}")
-    intro = INTRO + ("\n\n" + BRANCHING if any("check" in step for step in steps) else "")
+    return "\n".join(lines)
+
+
+def render(playbook):
+    """Return the SKILL.md of a valid, normalised set."""
+    blocks = []
+    for number, stage in enumerate(playbook["stages"], start=1):
+        blocks.append(f"## Stage {number}: {stage['title']}")
+        for route in stage["routes"]:
+            if "title" in route:
+                blocks.append(f"### {route['title']}")
+            blocks.append(render_steps(route["steps"]))
+    branches = any("check" in step for _, _, route in routes_of(playbook) for step in route["steps"])
+    intro = INTRO + ("\n\n" + BRANCHING if branches else "")
     description = json.dumps(playbook["description"], ensure_ascii=False)
-    return f"---\nname: {playbook['name']}\ndescription: {description}\n---\n\n{intro}\n\n" + "\n".join(lines) + "\n"
+    return f"---\nname: {playbook['name']}\ndescription: {description}\n---\n\n{intro}\n\n" + "\n\n".join(blocks) + "\n"
 
 
 def load_sets():
