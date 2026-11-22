@@ -345,11 +345,12 @@ const edgeLabel = (x, y, text, anchor) => `<text class="edge" x="${x}" y="${y}" 
 
 // A jump into another route runs down its column's gutter, along the bottom of the diagram, and up to its target.
 function drawJumps(jumps, boxes, floor) {
-  const GUTTER = SIDE - 8, BUS_STEP = 12;
+  const GUTTER = SIDE - 8, BUS_STEP = 12, GUTTER_LANES = 4, GUTTER_STEP = 5;
   return jumps.map((jump, index) => {
     const goal = boxes[jump.target];
     if (!goal) return '';
-    const bus = floor + BUS_STEP * (index + 1), down = jump.edge + jump.side * GUTTER, up = goal.left - GUTTER;
+    const shift = (index % GUTTER_LANES) * GUTTER_STEP;
+    const bus = floor + BUS_STEP * (index + 1), down = jump.edge + jump.side * (GUTTER - shift), up = goal.left - GUTTER + shift;
     return `<path class="jump" d="M ${jump.edge} ${jump.y} H ${down} V ${bus} H ${up} V ${goal.entry} H ${goal.left - 2}" marker-end="url(#jump-arrow)"/>` +
       edgeLabel(jump.edge + jump.side * 4, jump.y - 4, jump.name, jump.anchor);
   }).join('');

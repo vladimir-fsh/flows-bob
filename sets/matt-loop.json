@@ -1,6 +1,6 @@
 {
   "name": "matt-loop",
-  "description": "Turn an idea or a pile of bugs and errors into a spec and tickets, build them fast or ticket by ticket with tests and review, open a pull request, then collect problems again, with Matt Pocock's skills. Use when the user asks for the Matt loop.",
+  "description": "Turn an idea into a spec and tickets and build them fast or ticket by ticket, or triage bugs and errors and build each ready ticket test-first, then collect problems again, with Matt Pocock's skills. Use when the user asks for the Matt loop.",
   "enabled": true,
   "stages": [
     {
@@ -34,6 +34,13 @@
               "check": "Did triage leave an issue that is ready for an agent",
               "yes": "next",
               "no": "stop"
+            },
+            {
+              "id": "size",
+              "note": "Take the oldest issue that triage left ready for an agent",
+              "check": "Is it small enough to build as one piece",
+              "yes": "one",
+              "no": "whole"
             }
           ]
         }
@@ -43,6 +50,7 @@
       "title": "Spec",
       "routes": [
         {
+          "title": "The work came from an idea",
           "steps": [
             {
               "id": "spec",
@@ -95,6 +103,36 @@
             {
               "id": "deploy",
               "skill": "matt:pr",
+              "then": "collect"
+            }
+          ]
+        },
+        {
+          "title": "One triaged ticket, small enough for one piece",
+          "steps": [
+            {
+              "id": "one",
+              "skill": "matt:implement"
+            },
+            {
+              "id": "one-test",
+              "skill": "matt:tdd",
+              "note": "Write a failing test for each acceptance criterion that no test covers yet, then make it pass",
+              "then": "collect"
+            }
+          ]
+        },
+        {
+          "title": "One triaged ticket, too big for one piece",
+          "steps": [
+            {
+              "id": "whole",
+              "skill": "matt:implement-spec"
+            },
+            {
+              "id": "whole-test",
+              "skill": "matt:tdd",
+              "note": "Write a failing test for each acceptance criterion that no test covers yet, then make it pass",
               "then": "collect"
             }
           ]
