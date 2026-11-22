@@ -1,6 +1,6 @@
 {
   "name": "matt-loop",
-  "description": "Turn an idea into a spec and tickets and build them, or triage bugs and errors and build each ready ticket, with a code review after every build that sends its findings back to triage, using Matt Pocock's skills. Use when the user asks for the Matt loop.",
+  "description": "Turn an idea or a pile of bugs and errors into a spec and tickets, build them fast or ticket by ticket with tests and review, open a pull request, then collect problems again, with Matt Pocock's skills. Use when the user asks for the Matt loop.",
   "enabled": true,
   "stages": [
     {
@@ -29,22 +29,11 @@
           "steps": [
             {
               "id": "collect",
-              "skill": "matt:triage",
-              "note": "Request: triage every issue that needs attention"
-            },
-            {
-              "id": "ready",
-              "note": "Look at the issues that are ready for an agent",
-              "check": "Is there at least one",
+              "skill": "matt:research",
+              "note": "Question: which real problems do the error tracker, the logs and the open issues show? Capture them as a findings doc",
+              "check": "Did you find a real problem worth fixing",
               "yes": "next",
               "no": "stop"
-            },
-            {
-              "id": "size",
-              "note": "Take the oldest of them",
-              "check": "Is it small enough to build as one piece",
-              "yes": "one",
-              "no": "whole"
             }
           ]
         }
@@ -54,7 +43,6 @@
       "title": "Spec",
       "routes": [
         {
-          "title": "The work came from an idea",
           "steps": [
             {
               "id": "spec",
@@ -81,10 +69,10 @@
             {
               "id": "fast-review",
               "skill": "matt:code-review",
-              "note": "If it raises issues, file each one on the issue tracker",
+              "note": "Fix every issue it raises",
               "check": "Did this review raise no issues",
               "yes": "next",
-              "no": "collect"
+              "no": "fast-review"
             }
           ]
         },
@@ -107,58 +95,15 @@
             {
               "id": "review",
               "skill": "matt:code-review",
-              "note": "If it raises issues, file each one on the issue tracker",
+              "note": "Fix every issue it raises",
               "check": "Did this review raise no issues",
               "yes": "next",
-              "no": "collect"
+              "no": "review"
             },
             {
               "id": "deploy",
-              "skill": "matt:pr"
-            }
-          ]
-        },
-        {
-          "title": "One triaged ticket, small enough for one piece",
-          "steps": [
-            {
-              "id": "one",
-              "skill": "matt:implement"
-            },
-            {
-              "id": "one-test",
-              "skill": "matt:tdd",
-              "note": "Write a failing test for each acceptance criterion that no test covers yet, then make it pass"
-            },
-            {
-              "id": "one-review",
-              "skill": "matt:code-review",
-              "note": "If it raises issues, file each one on the issue tracker",
-              "check": "Did this review raise no issues",
-              "yes": "ready",
-              "no": "collect"
-            }
-          ]
-        },
-        {
-          "title": "One triaged ticket, too big for one piece",
-          "steps": [
-            {
-              "id": "whole",
-              "skill": "matt:implement-spec"
-            },
-            {
-              "id": "whole-test",
-              "skill": "matt:tdd",
-              "note": "Write a failing test for each acceptance criterion that no test covers yet, then make it pass"
-            },
-            {
-              "id": "whole-review",
-              "skill": "matt:code-review",
-              "note": "If it raises issues, file each one on the issue tracker",
-              "check": "Did this review raise no issues",
-              "yes": "ready",
-              "no": "collect"
+              "skill": "matt:pr",
+              "then": "collect"
             }
           ]
         }
