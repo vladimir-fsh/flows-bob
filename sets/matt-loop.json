@@ -1,6 +1,6 @@
 {
   "name": "matt-loop",
-  "description": "Turn an idea into a spec and tickets and build them fast or ticket by ticket, or triage bugs and errors and build each ready ticket test-first, then collect problems again, with Matt Pocock's skills. Use when the user asks for the Matt loop.",
+  "description": "Turn an idea into a spec and tickets and build them, or triage bugs and errors and build each ready ticket, with a code review after every build that sends its findings back to triage, using Matt Pocock's skills. Use when the user asks for the Matt loop.",
   "enabled": true,
   "stages": [
     {
@@ -30,14 +30,18 @@
             {
               "id": "collect",
               "skill": "matt:triage",
-              "note": "Request: triage every issue that needs attention",
-              "check": "Did triage leave an issue that is ready for an agent",
+              "note": "Request: triage every issue that needs attention"
+            },
+            {
+              "id": "ready",
+              "note": "Look at the issues that are ready for an agent",
+              "check": "Is there at least one",
               "yes": "next",
               "no": "stop"
             },
             {
               "id": "size",
-              "note": "Take the oldest issue that triage left ready for an agent",
+              "note": "Take the oldest of them",
               "check": "Is it small enough to build as one piece",
               "yes": "one",
               "no": "whole"
@@ -73,6 +77,14 @@
             {
               "id": "fast",
               "skill": "matt:implement-spec"
+            },
+            {
+              "id": "fast-review",
+              "skill": "matt:code-review",
+              "note": "If it raises issues, file each one on the issue tracker",
+              "check": "Did this review raise no issues",
+              "yes": "next",
+              "no": "collect"
             }
           ]
         },
@@ -95,15 +107,14 @@
             {
               "id": "review",
               "skill": "matt:code-review",
-              "note": "Fix every issue it raises",
+              "note": "If it raises issues, file each one on the issue tracker",
               "check": "Did this review raise no issues",
               "yes": "next",
-              "no": "review"
+              "no": "collect"
             },
             {
               "id": "deploy",
-              "skill": "matt:pr",
-              "then": "collect"
+              "skill": "matt:pr"
             }
           ]
         },
@@ -117,8 +128,15 @@
             {
               "id": "one-test",
               "skill": "matt:tdd",
-              "note": "Write a failing test for each acceptance criterion that no test covers yet, then make it pass",
-              "then": "collect"
+              "note": "Write a failing test for each acceptance criterion that no test covers yet, then make it pass"
+            },
+            {
+              "id": "one-review",
+              "skill": "matt:code-review",
+              "note": "If it raises issues, file each one on the issue tracker",
+              "check": "Did this review raise no issues",
+              "yes": "ready",
+              "no": "collect"
             }
           ]
         },
@@ -132,8 +150,15 @@
             {
               "id": "whole-test",
               "skill": "matt:tdd",
-              "note": "Write a failing test for each acceptance criterion that no test covers yet, then make it pass",
-              "then": "collect"
+              "note": "Write a failing test for each acceptance criterion that no test covers yet, then make it pass"
+            },
+            {
+              "id": "whole-review",
+              "skill": "matt:code-review",
+              "note": "If it raises issues, file each one on the issue tracker",
+              "check": "Did this review raise no issues",
+              "yes": "ready",
+              "no": "collect"
             }
           ]
         }

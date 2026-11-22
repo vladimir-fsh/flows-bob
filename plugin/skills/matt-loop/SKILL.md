@@ -1,6 +1,6 @@
 ---
 name: matt-loop
-description: "Turn an idea into a spec and tickets and build them fast or ticket by ticket, or triage bugs and errors and build each ready ticket test-first, then collect problems again, with Matt Pocock's skills. Use when the user asks for the Matt loop."
+description: "Turn an idea into a spec and tickets and build them, or triage bugs and errors and build each ready ticket, with a code review after every build that sends its findings back to triage, using Matt Pocock's skills. Use when the user asks for the Matt loop."
 ---
 
 Work through the stages in order. Put the stages on your todo list first, then each route's steps as you start it.
@@ -23,8 +23,9 @@ At a question, answer yes or no from what you observed in this run, then follow 
 
 ### Bugs and errors
 
-1. Run `matt:triage`. Request: triage every issue that needs attention. Did triage leave an issue that is ready for an agent? If yes, go on to step 2. If no, stop and report to the user.
-2. Take the oldest issue that triage left ready for an agent. Is it small enough to build as one piece? If yes, go on to step 1 of "One triaged ticket, small enough for one piece" in stage 3. If no, go on to step 1 of "One triaged ticket, too big for one piece" in stage 3.
+1. Run `matt:triage`. Request: triage every issue that needs attention.
+2. Look at the issues that are ready for an agent. Is there at least one? If yes, go on to step 3. If no, stop and report to the user.
+3. Take the oldest of them. Is it small enough to build as one piece? If yes, go on to step 1 of "One triaged ticket, small enough for one piece" in stage 3. If no, go on to step 1 of "One triaged ticket, too big for one piece" in stage 3.
 
 ## Stage 2: Spec
 
@@ -38,20 +39,23 @@ At a question, answer yes or no from what you observed in this run, then follow 
 ### The spec has 1 to 5 tickets
 
 1. Run `matt:implement-spec`.
+2. Run `matt:code-review`. If it raises issues, file each one on the issue tracker. Did this review raise no issues? If yes, this route is done. If no, go back to step 1 of "Bugs and errors" in stage 1.
 
 ### The spec has 6 or more tickets
 
 1. Run `matt:implement`. Take the next ticket that nothing blocks. Is every ticket built? If yes, go on to step 2. If no, repeat this step.
 2. Run `matt:tdd`. Write a failing test for each acceptance criterion that no test covers yet, then make it pass.
-3. Run `matt:code-review`. Fix every issue it raises. Did this review raise no issues? If yes, go on to step 4. If no, repeat this step.
-4. Run `matt:pr`. Then go back to step 1 of "Bugs and errors" in stage 1.
+3. Run `matt:code-review`. If it raises issues, file each one on the issue tracker. Did this review raise no issues? If yes, go on to step 4. If no, go back to step 1 of "Bugs and errors" in stage 1.
+4. Run `matt:pr`.
 
 ### One triaged ticket, small enough for one piece
 
 1. Run `matt:implement`.
-2. Run `matt:tdd`. Write a failing test for each acceptance criterion that no test covers yet, then make it pass. Then go back to step 1 of "Bugs and errors" in stage 1.
+2. Run `matt:tdd`. Write a failing test for each acceptance criterion that no test covers yet, then make it pass.
+3. Run `matt:code-review`. If it raises issues, file each one on the issue tracker. Did this review raise no issues? If yes, go back to step 2 of "Bugs and errors" in stage 1. If no, go back to step 1 of "Bugs and errors" in stage 1.
 
 ### One triaged ticket, too big for one piece
 
 1. Run `matt:implement-spec`.
-2. Run `matt:tdd`. Write a failing test for each acceptance criterion that no test covers yet, then make it pass. Then go back to step 1 of "Bugs and errors" in stage 1.
+2. Run `matt:tdd`. Write a failing test for each acceptance criterion that no test covers yet, then make it pass.
+3. Run `matt:code-review`. If it raises issues, file each one on the issue tracker. Did this review raise no issues? If yes, go back to step 2 of "Bugs and errors" in stage 1. If no, go back to step 1 of "Bugs and errors" in stage 1.
