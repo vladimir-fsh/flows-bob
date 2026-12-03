@@ -51,8 +51,9 @@ def start(args):
         if (run / sibling).exists():
             sys.exit(f"{run / sibling} exists: a build in the copy would rerun that checkout's port")
     (run / "evidence").mkdir()
-    tracked = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True, check=True).stdout.decode().split("\0")
-    for name in filter(None, tracked):
+    listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                            cwd=REPO, capture_output=True, check=True).stdout.decode().split("\0")
+    for name in filter(None, listed):
         source = REPO / name
         if source.is_file():
             target = run / "copy" / name
@@ -101,7 +102,7 @@ def call(admin, method, path, body=None):
     request = urllib.request.Request(
         f"http://127.0.0.1:{admin['port']}{path}", method=method,
         data=None if body is None else json.dumps(body).encode("utf-8"),
-        headers={"X-Flows-Token": admin["token"], "Content-Type": "application/json"},
+        headers={"X-Flows-Token": admin.get("token", ""), "Content-Type": "application/json"},
     )
     try:
         with urllib.request.urlopen(request, timeout=120) as response:
@@ -118,25 +119,34 @@ def admin_start(args):
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    log = open(run / "evidence" / "admin.log", "w", encoding="utf-8")
-    process = subprocess.Popen([sys.executable, "scripts/admin.py", "--no-open", "--port", str(port)],
-                               cwd=run / "copy", stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    log_path = run / "evidence" / "admin.log"
+    process = subprocess.Popen([sys.executable, "scripts/admin.py", "--no-open", "--port", str(port)], cwd=run / "copy",
+                               stdout=open(log_path, "a", encoding="utf-8"), stderr=subprocess.STDOUT, start_new_session=True)
+    state["admin"] = {"pid": process.pid, "port": port}
+    save_state(run, state)
+    failure = "the admin page did not answer within 120 seconds"
     deadline = time.monotonic() + 120
     while time.monotonic() < deadline:
         if process.poll() is not None:
-            sys.exit(f"the admin page stopped while starting; read {run / 'evidence' / 'admin.log'}")
+            failure = f"the admin page stopped while starting; read {log_path}"
+            break
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as response:
-                token = TOKEN.search(response.read().decode("utf-8")).group(1)
-            break
+                token = TOKEN.search(response.read().decode("utf-8"))
         except OSError:
             time.sleep(0.5)
-    else:
-        process.terminate()
-        sys.exit("the admin page did not answer within 120 seconds")
-    state["admin"] = {"pid": process.pid, "port": port, "token": token}
+            continue
+        if token:
+            state["admin"]["token"] = token.group(1)
+            save_state(run, state)
+            print(f"admin page ready at http://127.0.0.1:{port}/ (pid {process.pid})")
+            return
+        failure = "the admin page answered without its token"
+        break
+    process.terminate()
+    del state["admin"]
     save_state(run, state)
-    print(f"admin page ready at http://127.0.0.1:{port}/ (pid {process.pid})")
+    sys.exit(failure)
 
 
 def admin(args):

@@ -17,7 +17,7 @@ Every drive runs on a disposable copy, never on the checkout. `build` rewrites `
 RUN=$(python3 .claude/skills/verify/scripts/control.py start)
 ```
 
-`start` copies every tracked file as it is in the working tree, uncommitted edits included, to `$RUN/copy`, and makes `$RUN/evidence`. It prints the run directory. There is no build step and nothing to install: the scripts use the Python standard library only.
+`start` copies the working tree as it is to `$RUN/copy`: every tracked file with its uncommitted edits, and every new file that git does not ignore. It also makes `$RUN/evidence`. It prints the run directory. There is no build step and nothing to install: the scripts use the Python standard library only.
 
 The commands are short-lived, so there is no server to wait for. The admin page is a server:
 
