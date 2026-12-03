@@ -1,5 +1,6 @@
 from pathlib import Path
 import sys
+import unicodedata
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -77,7 +78,7 @@ class StepIds(unittest.TestCase):
         self.assertEqual(self.problems("Review"), [self.SHAPE])
 
     def test_every_character_outside_the_rule_is_refused(self):
-        for step_id in ("spec attack", " spec", "spec ", "spec`attack", "1st", "a" * 41, "a b"):
+        for step_id in ("spec attack", " spec", "spec ", "spec`attack", "1st", "a" * 41, "a\u2028b"):
             with self.subTest(step_id=step_id):
                 self.assertEqual(self.problems(step_id), [self.SHAPE])
 
@@ -249,6 +250,18 @@ class Unquoted(unittest.TestCase):
         self.assertEqual(flows.unquoted('"Use for \\"how\\"."'), 'Use for "how".')
         self.assertEqual(flows.unquoted("'It''s fine.'"), "It's fine.")
         self.assertEqual(flows.unquoted("Plain text."), "Plain text.")
+
+
+class Sources(unittest.TestCase):
+    def test_no_python_source_holds_an_invisible_character(self):
+        root = Path(__file__).resolve().parents[1]
+        hidden = {
+            f"{path.relative_to(root)}: U+{ord(char):04X}"
+            for path in [*root.glob("scripts/*.py"), *root.glob("tests/*.py")]
+            for char in path.read_text(encoding="utf-8")
+            if char != "\n" and unicodedata.category(char) in ("Cc", "Cf", "Zl", "Zp")
+        }
+        self.assertEqual(hidden, set())
 
 
 if __name__ == "__main__":
