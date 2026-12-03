@@ -68,19 +68,19 @@ class ProblemsIn(unittest.TestCase):
 
 
 class StepIds(unittest.TestCase):
-    SHAPE = "stage 1, route 1, step 1: id: use lowercase letters, digits and dashes, starting with a letter, 40 at most"
-    MISSING = "stage 1, route 1, step 1: needs an id no other step has"
+    SHAPE = "id: use lowercase letters, digits and dashes, starting with a letter, 40 at most"
+    MISSING = "needs an id no other step has"
 
     def problems(self, step_id):
         return flows.problems_in(playbook([{"id": step_id, "note": "Go"}]), SKILLS)
 
-    def test_a_step_id_with_a_capital_letter_is_refused_with_the_rule(self):
-        self.assertEqual(self.problems("Review"), [self.SHAPE])
+    def at(self, step, text):
+        return f"stage 1, route 1, step {step}: {text}"
 
-    def test_a_step_id_that_breaks_any_part_of_the_rule_is_refused(self):
-        for step_id in ("spec attack", " spec", "spec ", "spec`attack", "1st", "a" * 41, "a\u2028b"):
+    def test_a_step_id_that_breaks_any_part_of_the_rule_is_refused_with_the_rule(self):
+        for step_id in ("Review", "spec attack", " spec", "spec ", "spec`attack", "1st", "a" * 41, "a\u2028b"):
             with self.subTest(step_id=step_id):
-                self.assertEqual(self.problems(step_id), [self.SHAPE])
+                self.assertEqual(self.problems(step_id), [self.at(1, self.SHAPE)])
 
     def test_a_well_shaped_step_id_passes(self):
         for step_id in ("a", "spec-attack", "s4f2k", "a" * 40):
@@ -90,17 +90,17 @@ class StepIds(unittest.TestCase):
     def test_a_missing_or_blank_step_id_is_reported_as_before_with_no_line_about_its_shape(self):
         for step_id in (None, 5, "", "  ", "a\nb", "a\n", "a\rb"):
             with self.subTest(step_id=step_id):
-                self.assertEqual(self.problems(step_id), [self.MISSING])
-        self.assertEqual(flows.problems_in(playbook([{"note": "Go"}]), SKILLS), [self.MISSING])
+                self.assertEqual(self.problems(step_id), [self.at(1, self.MISSING)])
+        self.assertEqual(flows.problems_in(playbook([{"note": "Go"}]), SKILLS), [self.at(1, self.MISSING)])
 
     def test_a_repeated_badly_shaped_step_id_gets_both_lines_with_its_shape_first(self):
         steps = [{"id": "Review", "skill": "matt:gone"}, {"id": "Review", "note": "Again"}]
         self.assertEqual(flows.problems_in(playbook(steps), SKILLS), [
-            self.SHAPE,
-            self.MISSING,
-            "stage 1, route 1, step 1: `matt:gone` is not a skill of any source",
-            "stage 1, route 1, step 2: id: use lowercase letters, digits and dashes, starting with a letter, 40 at most",
-            "stage 1, route 1, step 2: needs an id no other step has",
+            self.at(1, self.SHAPE),
+            self.at(1, self.MISSING),
+            self.at(1, "`matt:gone` is not a skill of any source"),
+            self.at(2, self.SHAPE),
+            self.at(2, self.MISSING),
         ])
 
 

@@ -13,34 +13,27 @@ HELPER = Path(".claude/skills/verify/scripts/control.py")
 REPO = Path(__file__).resolve().parents[1]
 
 PID_FILE = "admin.pid"
-SERVES_A_PAGE_WITHOUT_A_TOKEN = """
-from http.server import BaseHTTPRequestHandler, HTTPServer
-import os, sys
-open("admin.pid", "w").write(str(os.getpid()))
-class Page(BaseHTTPRequestHandler):
-    def log_message(self, *args): pass
-    def do_GET(self):
-        self.send_response(200); self.end_headers(); self.wfile.write(b"<html></html>")
-HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), Page).serve_forever()
-"""
-NEVER_ANSWERS = """
-import os, time
-open("admin.pid", "w").write(str(os.getpid()))
-time.sleep(600)
-"""
-ANSWERS_ON_ITS_SECOND_START = """
-from http.server import BaseHTTPRequestHandler, HTTPServer
+RECORDS_ITS_PID = f"""
 import os, sys, time
-first_start = not os.path.exists("admin.pid")
-open("admin.pid", "w").write(str(os.getpid()))
-if first_start:
-    time.sleep(600)
+first_start = not os.path.exists("{PID_FILE}")
+open("{PID_FILE}", "w").write(str(os.getpid()))
+"""
+
+
+def serves(page):
+    return f"""
+from http.server import BaseHTTPRequestHandler, HTTPServer
 class Page(BaseHTTPRequestHandler):
     def log_message(self, *args): pass
     def do_GET(self):
-        self.send_response(200); self.end_headers(); self.wfile.write(b'<meta name="flows-token" content="t">')
+        self.send_response(200); self.end_headers(); self.wfile.write({page!r})
 HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), Page).serve_forever()
 """
+
+
+SERVES_A_PAGE_WITHOUT_A_TOKEN = RECORDS_ITS_PID + serves(b"<html></html>")
+NEVER_ANSWERS = RECORDS_ITS_PID + "time.sleep(600)\n"
+ANSWERS_ON_ITS_SECOND_START = RECORDS_ITS_PID + "if first_start:\n    time.sleep(600)\n" + serves(b'<meta name="flows-token" content="t">')
 FAILS_TO_START = """
 import sys
 print("cannot read the sources", flush=True)
@@ -70,11 +63,15 @@ def alive(pid):
     return True
 
 
-def gone_within(pid, seconds):
+def within(seconds, condition):
     deadline = time.monotonic() + seconds
-    while alive(pid) and time.monotonic() < deadline:
+    while not condition() and time.monotonic() < deadline:
         time.sleep(0.05)
-    return not alive(pid)
+    return condition()
+
+
+def gone_within(pid, seconds):
+    return within(seconds, lambda: not alive(pid))
 
 
 class Run(unittest.TestCase):
@@ -89,10 +86,12 @@ class Run(unittest.TestCase):
             if alive(pid):
                 os.kill(pid, signal.SIGKILL)
 
+    def helper(self, *arguments, checkout=REPO):
+        return dict(args=[sys.executable, str(HELPER), *map(str, arguments)], cwd=checkout,
+                    env=environment_without_the_callers_git(TMPDIR=str(self.scratch)))
+
     def control(self, *arguments, checkout=REPO):
-        return subprocess.run([sys.executable, str(HELPER), *map(str, arguments)], cwd=checkout,
-                              env=environment_without_the_callers_git(TMPDIR=str(self.scratch)),
-                              capture_output=True, text=True)
+        return subprocess.run(**self.helper(*arguments, checkout=checkout), capture_output=True, text=True)
 
     def run_with_admin(self, admin_script):
         run = self.scratch / "run"
@@ -104,23 +103,17 @@ class Run(unittest.TestCase):
 
     def pid_of_admin(self, run):
         pid_file = run / "copy" / PID_FILE
-        deadline = time.monotonic() + 10
-        while not pid_file.exists() or not pid_file.read_text():
-            self.assertLess(time.monotonic(), deadline, "the stand-in admin page never started")
-            time.sleep(0.05)
+        self.assertTrue(within(10, lambda: pid_file.exists() and pid_file.read_text()), "the stand-in admin page never started")
         pid = int(pid_file.read_text())
         self.started.append(pid)
         return pid
 
     def cut_short(self, run):
-        starting = subprocess.Popen([sys.executable, str(HELPER), "admin-start", str(run)], cwd=REPO,
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        starting = subprocess.Popen(**self.helper("admin-start", run), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(starting.kill)
         pid = self.pid_of_admin(run)
-        deadline = time.monotonic() + 10
-        while '"admin"' not in (run / "run.json").read_text(encoding="utf-8"):
-            self.assertLess(time.monotonic(), deadline, "the start never recorded its server")
-            time.sleep(0.05)
+        self.assertTrue(within(10, lambda: '"admin"' in (run / "run.json").read_text(encoding="utf-8")),
+                        "the start never recorded its server")
         starting.terminate()
         starting.wait()
         return pid

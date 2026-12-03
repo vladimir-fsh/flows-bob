@@ -2,7 +2,9 @@
 """Drive flows-bob for verification on a disposable copy: its commands, its tests and its admin page."""
 
 import argparse
+import contextlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -18,6 +20,11 @@ import urllib.request
 REPO = Path(__file__).resolve().parents[4]
 SIBLINGS = ("matt-skills-bob", "pstack-bob")
 TOKEN = re.compile(r'name="flows-token" content="([^"]+)"')
+STARTUP_SECONDS = 120
+
+
+class NotReady(Exception):
+    pass
 
 
 def state_of(run):
@@ -28,6 +35,11 @@ def save_state(run, state):
     (run / "run.json").write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
 
 
+def ready(state):
+    """Say whether this run's admin page answered with its token; a recorded page without one was cut short."""
+    return "token" in state.get("admin", {})
+
+
 def record(run, label, text):
     """Write one proof artifact and return its path."""
     evidence = run / "evidence"
@@ -36,10 +48,9 @@ def record(run, label, text):
     return path
 
 
-def run_in_copy(run, label, command):
-    done = subprocess.run(command, cwd=run / "copy", capture_output=True, text=True)
-    shown = " ".join(command[1:] if command[0] == sys.executable else command)
-    text = f"$ python3 {shown}\nexit code: {done.returncode}\n--- stdout\n{done.stdout}--- stderr\n{done.stderr}"
+def run_in_copy(run, label, arguments):
+    done = subprocess.run([sys.executable, *arguments], cwd=run / "copy", capture_output=True, text=True)
+    text = f"$ python3 {' '.join(arguments)}\nexit code: {done.returncode}\n--- stdout\n{done.stdout}--- stderr\n{done.stderr}"
     print(text)
     print(f"evidence: {record(run, label, text)}")
     return done.returncode
@@ -47,9 +58,6 @@ def run_in_copy(run, label, command):
 
 def start(args):
     run = Path(tempfile.mkdtemp(prefix="flows-verify-"))
-    for sibling in SIBLINGS:
-        if (run / sibling).exists():
-            sys.exit(f"{run / sibling} exists: a build in the copy would rerun that checkout's port")
     (run / "evidence").mkdir()
     listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
                             cwd=REPO, capture_output=True, check=True).stdout.decode().split("\0")
@@ -76,13 +84,13 @@ def doctor(args):
         ("no sibling checkout sits next to the copy", not any((run / sibling).exists() for sibling in SIBLINGS)),
         (f"both manifests carry one version ({', '.join(sorted(versions))})", len(versions) == 1),
     ]
-    if "token" in state.get("admin", {}):
-        admin = state["admin"]
+    if ready(state):
+        page = state["admin"]
         try:
-            status, _ = call(admin, "GET", "/api/state")
+            status, _ = call(page, "GET", "/api/state")
         except OSError:
             status = None
-        checks.append((f"the admin page this run started answers on port {admin['port']}", status == 200))
+        checks.append((f"the admin page this run started answers on port {page['port']}", status == 200))
     elif "admin" in state:
         checks.append(("the admin page finished starting (unless admin-start is still running, its start was cut short: run it again)", False))
     for label, passed in checks:
@@ -93,18 +101,18 @@ def doctor(args):
 
 def cli(args):
     sys.exit(run_in_copy(args.run, "flows-" + (args.arguments[0] if args.arguments else "help"),
-                         [sys.executable, "scripts/flows.py", *args.arguments]))
+                         ["scripts/flows.py", *args.arguments]))
 
 
 def tests(args):
-    sys.exit(run_in_copy(args.run, "unit-tests", [sys.executable, "-m", "unittest", "discover", "-s", "tests"]))
+    sys.exit(run_in_copy(args.run, "unit-tests", ["-m", "unittest", "discover", "-s", "tests"]))
 
 
-def call(admin, method, path, body=None):
+def call(page, method, path, body=None):
     request = urllib.request.Request(
-        f"http://127.0.0.1:{admin['port']}{path}", method=method,
+        f"http://127.0.0.1:{page['port']}{path}", method=method,
         data=None if body is None else json.dumps(body).encode("utf-8"),
-        headers={"X-Flows-Token": admin["token"], "Content-Type": "application/json"},
+        headers={"X-Flows-Token": page["token"], "Content-Type": "application/json"},
     )
     try:
         with urllib.request.urlopen(request, timeout=120) as response:
@@ -114,55 +122,65 @@ def call(admin, method, path, body=None):
 
 
 def end_admin(run, state):
+    page = state.pop("admin", None)
     try:
-        subprocess.run(["kill", str(state.pop("admin")["pid"])], check=False, stderr=subprocess.DEVNULL)
+        if page:
+            with contextlib.suppress(OSError):
+                os.kill(page["pid"], signal.SIGTERM)
     finally:
         save_state(run, state)
 
 
-def admin_start(args):
-    run = args.run
-    state = state_of(run)
-    if "token" in state.get("admin", {}):
-        sys.exit(f"this run already started an admin page on port {state['admin']['port']}")
-    if "admin" in state:
-        end_admin(run, state)
+def free_port():
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    log_path = run / "evidence" / "admin.log"
-    process = subprocess.Popen([sys.executable, "scripts/admin.py", "--no-open", "--port", str(port)], cwd=run / "copy",
-                               stdout=open(log_path, "a", encoding="utf-8"), stderr=subprocess.STDOUT, start_new_session=True)
-    state["admin"] = {"pid": process.pid, "port": port}
-    save_state(run, state)
-    failure = "the admin page did not answer within 120 seconds"
-    deadline = time.monotonic() + 120
+        return probe.getsockname()[1]
+
+
+def token_of(process, port, log_path):
+    deadline = time.monotonic() + STARTUP_SECONDS
     while time.monotonic() < deadline:
         if process.poll() is not None:
-            failure = f"the admin page stopped while starting; read {log_path}"
-            break
+            raise NotReady(f"the admin page stopped while starting; read {log_path}")
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as response:
                 token = TOKEN.search(response.read().decode("utf-8"))
         except OSError:
             time.sleep(0.5)
             continue
-        if token:
-            state["admin"]["token"] = token.group(1)
-            save_state(run, state)
-            print(f"admin page ready at http://127.0.0.1:{port}/ (pid {process.pid})")
-            return
-        failure = "the admin page answered without its token"
-        break
-    process.terminate()
-    del state["admin"]
+        if not token:
+            raise NotReady("the admin page answered without its token")
+        return token.group(1)
+    raise NotReady(f"the admin page did not answer within {STARTUP_SECONDS} seconds")
+
+
+def admin_start(args):
+    run = args.run
+    state = state_of(run)
+    if ready(state):
+        sys.exit(f"this run already started an admin page on port {state['admin']['port']}")
+    end_admin(run, state)
+    port = free_port()
+    log_path = run / "evidence" / "admin.log"
+    with open(log_path, "a", encoding="utf-8") as log:
+        process = subprocess.Popen([sys.executable, "scripts/admin.py", "--no-open", "--port", str(port)], cwd=run / "copy",
+                                   stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    state["admin"] = {"pid": process.pid, "port": port}
     save_state(run, state)
-    sys.exit(failure)
+    try:
+        state["admin"]["token"] = token_of(process, port, log_path)
+    except NotReady as failure:
+        process.terminate()
+        del state["admin"]
+        save_state(run, state)
+        sys.exit(str(failure))
+    save_state(run, state)
+    print(f"admin page ready at http://127.0.0.1:{port}/ (pid {process.pid})")
 
 
 def admin(args):
     state = state_of(args.run)
-    if "token" not in state.get("admin", {}):
+    if not ready(state):
         sys.exit("start the admin page first: control.py admin-start <run>")
     body = json.loads(Path(args.body).read_text(encoding="utf-8")) if args.body else None
     status, text = call(state["admin"], args.method, args.path, body)
@@ -178,12 +196,9 @@ def admin(args):
 
 
 def stop(args):
-    run = args.run
-    state = state_of(run)
-    if "admin" in state:
-        end_admin(run, state)
-    shutil.rmtree(run / "copy", ignore_errors=True)
-    print(f"copy removed; evidence kept in {run / 'evidence'}")
+    end_admin(args.run, state_of(args.run))
+    shutil.rmtree(args.run / "copy", ignore_errors=True)
+    print(f"copy removed; evidence kept in {args.run / 'evidence'}")
 
 
 def main():
