@@ -28,11 +28,13 @@ import os, time
 open("admin.pid", "w").write(str(os.getpid()))
 time.sleep(600)
 """
-ANSWERS_AFTER_A_WHILE = """
+ANSWERS_ON_ITS_SECOND_START = """
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import os, sys, time
+first_start = not os.path.exists("admin.pid")
 open("admin.pid", "w").write(str(os.getpid()))
-time.sleep(1)
+if first_start:
+    time.sleep(600)
 class Page(BaseHTTPRequestHandler):
     def log_message(self, *args): pass
     def do_GET(self):
@@ -54,6 +56,10 @@ def environment_without_the_callers_git(**added):
 def git(checkout, *arguments):
     return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *arguments], cwd=checkout,
                           env=environment_without_the_callers_git(), check=True, capture_output=True, text=True).stdout
+
+
+def names_in(directory):
+    return sorted(path.name for path in directory.iterdir())
 
 
 def alive(pid):
@@ -121,7 +127,7 @@ class Run(unittest.TestCase):
 
 
 class Start(Run):
-    def sets_copied_from_a_checkout_with_a_new_file(self):
+    def copy_of_a_checkout_with_a_new_file(self):
         checkout = self.scratch / "checkout"
         (checkout / HELPER.parent).mkdir(parents=True)
         shutil.copy2(REPO / HELPER, checkout / HELPER)
@@ -137,12 +143,13 @@ class Start(Run):
         started = self.control("start", checkout=checkout)
 
         self.assertEqual(started.returncode, 0, started.stderr)
-        self.copy = Path(started.stdout.strip()) / "copy"
-        return sorted(path.name for path in (self.copy / "sets").iterdir())
+        return Path(started.stdout.strip()) / "copy"
 
     def test_the_copy_holds_a_new_file_that_git_does_not_track_yet(self):
-        self.assertEqual(self.sets_copied_from_a_checkout_with_a_new_file(), ["new-draft.json", "tracked.json"])
-        self.assertFalse((self.copy / "ignored.txt").exists())
+        copy = self.copy_of_a_checkout_with_a_new_file()
+
+        self.assertEqual(names_in(copy / "sets"), ["new-draft.json", "tracked.json"])
+        self.assertFalse((copy / "ignored.txt").exists())
 
     def test_git_pointed_at_another_repository_leaves_that_repository_alone(self):
         other = self.scratch / "other"
@@ -151,19 +158,19 @@ class Start(Run):
         git(other, "commit", "--quiet", "--allow-empty", "-m", "theirs")
 
         with mock.patch.dict(os.environ, {"GIT_DIR": str(other / ".git")}):
-            copied = self.sets_copied_from_a_checkout_with_a_new_file()
+            copy = self.copy_of_a_checkout_with_a_new_file()
 
         self.assertEqual(git(other, "log", "--format=%s"), "theirs\n")
-        self.assertEqual(copied, ["new-draft.json", "tracked.json"])
+        self.assertEqual(names_in(copy / "sets"), ["new-draft.json", "tracked.json"])
 
     def test_a_git_config_that_signs_commits_does_not_reach_the_checkout_the_test_makes(self):
         config = self.scratch / "gitconfig"
         config.write_text("[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = false\n", encoding="utf-8")
 
         with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(config)}):
-            copied = self.sets_copied_from_a_checkout_with_a_new_file()
+            copy = self.copy_of_a_checkout_with_a_new_file()
 
-        self.assertEqual(copied, ["new-draft.json", "tracked.json"])
+        self.assertEqual(names_in(copy / "sets"), ["new-draft.json", "tracked.json"])
 
 
 class AdminStart(Run):
@@ -186,7 +193,7 @@ class AdminStart(Run):
         self.assertTrue(gone_within(pid, 5), "the admin page's server is still running after stop")
 
     def test_a_start_after_one_cut_short_brings_the_page_up(self):
-        run = self.run_with_admin(ANSWERS_AFTER_A_WHILE)
+        run = self.run_with_admin(ANSWERS_ON_ITS_SECOND_START)
         first = self.cut_short(run)
 
         again = self.control("admin-start", run)
