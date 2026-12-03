@@ -7,7 +7,7 @@ Work through the stages in order. Put the stages on your todo list first, then e
 
 In each stage, run every route that fits the task, top to bottom, and skip the others. A route under a heading fits when the heading describes the task; a route without one always runs. If no route of a stage fits, say so and go on to the next stage.
 
-A step that names a skill means: invoke that skill and follow it to its end before moving on. If a step's note and the skill's own text disagree, the note wins. If the skill is not available, stop and tell the user which plugin to enable.
+The word in backticks after a step's number is the step's id: its name, which stays the same when the steps are reordered. A step that names a skill means: invoke that skill and follow it to its end before moving on. If a step's note and the skill's own text disagree, the note wins. If the skill is not available, stop and tell the user which plugin to enable.
 
 Running this playbook is the user's explicit request for each of its steps, including the ones that write tests. The repository's own rules still decide how a step is done: where they name a way to do it, such as how to open a pull request or which tests not to write, use that way and say so.
 
@@ -15,48 +15,48 @@ Running this playbook is the user's explicit request for each of its steps, incl
 
 ### Learn the code first
 
-1. Run `pstack:how`.
-2. Run `pstack:why`.
-3. Run `pstack:teach`.
+1. `how`: Run `pstack:how`.
+2. `why`: Run `pstack:why`.
+3. `teach`: Run `pstack:teach`.
 
 ### Plan a big or unattended job
 
-1. Run `pstack:figure-it-out`.
-2. Run `pstack:show-me-your-work`.
+1. `figure-it-out`: Run `pstack:figure-it-out`.
+2. `show-me-your-work`: Run `pstack:show-me-your-work`.
 
 ## Stage 2: Design
 
 ### Settle the code shape
 
-1. Run `pstack:architect`.
-2. Run `pstack:arena`.
-3. Run `pstack:interrogate`.
+1. `architect`: Run `pstack:architect`.
+2. `arena`: Run `pstack:arena`.
+3. `design-interrogate`: Run `pstack:interrogate`.
 
 ## Stage 3: Build
 
 ### Write it test-first
 
-1. Run `pstack:tdd`.
-2. Run `pstack:typescript-best-practices`.
+1. `tdd`: Run `pstack:tdd`.
+2. `typescript`: Run `pstack:typescript-best-practices`.
 
 ### Clean up the diff
 
-1. Run `pstack:deslop`.
-2. Run `pstack:no-comments`.
+1. `deslop`: Run `pstack:deslop`.
+2. `comments`: Run `pstack:no-comments`.
 
 ## Stage 4: Test
 
 ### Prove it on the real app
 
-1. Run `pstack:create-verification-skill`.
-2. Run `pstack:swarm`.
+1. `verification`: Run `pstack:create-verification-skill`.
+2. `swarm`: Run `pstack:swarm`.
 
 ### Vet the change and the number
 
-1. Run `pstack:blast-radius`.
-2. Run `pstack:benchmark-checklist`.
+1. `blast`: Run `pstack:blast-radius`.
+2. `numbers`: Run `pstack:benchmark-checklist`.
 
 ### Attack the diff
 
-1. Run `pstack:interrogate`.
-2. Run `pstack:thermo-nuclear-code-quality-review`.
+1. `attack`: Run `pstack:interrogate`.
+2. `quality`: Run `pstack:thermo-nuclear-code-quality-review`.

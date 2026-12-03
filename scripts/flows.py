@@ -34,6 +34,7 @@ INTRO = (
     "In each stage, run every route that fits the task, top to bottom, and skip the others. "
     "A route under a heading fits when the heading describes the task; a route without one always runs. "
     "If no route of a stage fits, say so and go on to the next stage.\n\n"
+    "The word in backticks after a step's number is the step's id: its name, which stays the same when the steps are reordered. "
     "A step that names a skill means: invoke that skill and follow it to its end before moving on. "
     "If a step's note and the skill's own text disagree, the note wins. "
     "If the skill is not available, stop and tell the user which plugin to enable.\n\n"
@@ -313,7 +314,7 @@ def render_steps(steps, places):
         elif "then" in step:
             then = branch(step["then"], here, places)
             parts.append(f"Then {then}.")
-        lines.append(f"{number}. {' '.join(parts)}")
+        lines.append(f"{number}. `{step['id']}`: {' '.join(parts)}")
     return "\n".join(lines)
 
 

@@ -122,12 +122,21 @@ class ReservedSkills(unittest.TestCase):
 
 
 class Render(unittest.TestCase):
-    def test_steps_read_as_numbered_instructions(self):
+    def test_steps_read_as_numbered_instructions_that_name_their_step_id(self):
         steps = [{"id": "a", "skill": "matt:tdd", "note": "One ticket at a time"}, {"id": "b", "note": "Tidy up."}]
         markdown = flows.render(flows.normalised(playbook(steps)))
         self.assertTrue(markdown.startswith('---\nname: my-flow\ndescription: "Use when asked."\n---\n\n'))
-        self.assertEqual(body(markdown), "1. Run `matt:tdd`. One ticket at a time.\n2. Tidy up.\n")
+        self.assertEqual(body(markdown), "1. `a`: Run `matt:tdd`. One ticket at a time.\n2. `b`: Tidy up.\n")
         self.assertNotIn("At a question", markdown)
+
+    def test_the_opening_text_says_what_the_word_after_a_step_number_is(self):
+        markdown = flows.render(flows.normalised(playbook([{"id": "a", "note": "Go"}])))
+        self.assertIn(
+            "\n\nThe word in backticks after a step's number is the step's id: "
+            "its name, which stays the same when the steps are reordered. "
+            "A step that names a skill means: invoke that skill",
+            markdown,
+        )
 
     def test_branches_name_the_step_number_they_lead_to(self):
         steps = [
@@ -137,9 +146,9 @@ class Render(unittest.TestCase):
         ]
         markdown = flows.render(flows.normalised(playbook(steps)))
         self.assertEqual(body(markdown), (
-            "1. Run `matt:tdd`. Green? If yes, skip to step 3. If no, repeat this step.\n"
-            "2. Tidy up. Clean? If yes, go on to step 3. If no, stop and report to the user.\n"
-            "3. Run `matt:pr`. Approved? If yes, this route is done. If no, go back to step 1.\n"
+            "1. `a`: Run `matt:tdd`. Green? If yes, skip to step 3. If no, repeat this step.\n"
+            "2. `b`: Tidy up. Clean? If yes, go on to step 3. If no, stop and report to the user.\n"
+            "3. `c`: Run `matt:pr`. Approved? If yes, this route is done. If no, go back to step 1.\n"
         ))
         self.assertIn("At a question", markdown)
 
@@ -158,9 +167,9 @@ class Stages(unittest.TestCase):
         stages = [{"title": "Build", "routes": self.ROUTES}, {"title": "Deploy", "routes": [{"steps": [{"id": "c", "note": "Tell the user"}]}]}]
         markdown = flows.render(flows.normalised(staged(stages)))
         self.assertEqual(body(markdown), (
-            "### Build one piece\n\n1. Run `matt:tdd`. Green? If yes, this route is done. If no, repeat this step.\n\n"
-            "### Ship it\n\n1. Run `matt:pr`.\n\n"
-            "## Stage 2: Deploy\n\n1. Tell the user.\n"
+            "### Build one piece\n\n1. `a`: Run `matt:tdd`. Green? If yes, this route is done. If no, repeat this step.\n\n"
+            "### Ship it\n\n1. `b`: Run `matt:pr`.\n\n"
+            "## Stage 2: Deploy\n\n1. `c`: Tell the user.\n"
         ))
 
     def test_routes_need_titles_once_a_stage_has_several(self):
@@ -200,15 +209,15 @@ class Jumps(unittest.TestCase):
         self.assertEqual(flows.problems_in(staged(self.STAGES), SKILLS), [])
         self.assertTrue(markdown.endswith(
             "## Stage 2: Build\n\n"
-            "1. Run `matt:tdd`. All built? If yes, go on to step 2. If no, skip to step 2.\n"
-            '2. Run `matt:pr`. Then go back to step 1 of "Bugs" in stage 1.\n'
+            "1. `build`: Run `matt:tdd`. All built? If yes, go on to step 2. If no, skip to step 2.\n"
+            '2. `ship`: Run `matt:pr`. Then go back to step 1 of "Bugs" in stage 1.\n'
         ))
         self.assertIn("After a jump into another route", markdown)
 
     def test_a_jump_forward_into_an_untitled_route_names_its_stage(self):
         stages = [{"title": "Find", "routes": [{"steps": [{"id": "a", "note": "Look", "then": "c"}]}]},
                   {"title": "Build", "routes": [{"steps": [{"id": "b", "note": "One"}, {"id": "c", "note": "Two"}]}]}]
-        self.assertIn("1. Look. Then go on to step 2 in stage 2.\n", flows.render(flows.normalised(staged(stages))))
+        self.assertIn("1. `a`: Look. Then go on to step 2 in stage 2.\n", flows.render(flows.normalised(staged(stages))))
 
     def test_then_is_dropped_when_it_only_says_next_and_refused_when_it_leads_nowhere(self):
         steps = [{"id": "a", "note": "Go", "then": "next"}, {"id": "b", "note": "Go", "then": "gone"}, {"id": "c", "note": "Go", "then": "c"}]
