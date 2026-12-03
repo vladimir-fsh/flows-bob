@@ -76,13 +76,15 @@ def doctor(args):
         ("no sibling checkout sits next to the copy", not any((run / sibling).exists() for sibling in SIBLINGS)),
         (f"both manifests carry one version ({', '.join(sorted(versions))})", len(versions) == 1),
     ]
-    if "admin" in state:
+    if "token" in state.get("admin", {}):
         admin = state["admin"]
         try:
             status, _ = call(admin, "GET", "/api/state")
         except OSError:
             status = None
         checks.append((f"the admin page this run started answers on port {admin['port']}", status == 200))
+    elif "admin" in state:
+        checks.append(("the admin page finished starting (unless admin-start is still running, its start was cut short: run it again)", False))
     for label, passed in checks:
         print(f"{'ok  ' if passed else 'FAIL'} {label}")
     print(f"copy of {state['repo']} at {state['head'][:7]} plus its uncommitted edits: {copy}")
@@ -102,7 +104,7 @@ def call(admin, method, path, body=None):
     request = urllib.request.Request(
         f"http://127.0.0.1:{admin['port']}{path}", method=method,
         data=None if body is None else json.dumps(body).encode("utf-8"),
-        headers={"X-Flows-Token": admin.get("token", ""), "Content-Type": "application/json"},
+        headers={"X-Flows-Token": admin["token"], "Content-Type": "application/json"},
     )
     try:
         with urllib.request.urlopen(request, timeout=120) as response:
@@ -111,11 +113,20 @@ def call(admin, method, path, body=None):
         return refused.code, refused.read().decode("utf-8")
 
 
+def end_admin(run, state):
+    try:
+        subprocess.run(["kill", str(state.pop("admin")["pid"])], check=False, stderr=subprocess.DEVNULL)
+    finally:
+        save_state(run, state)
+
+
 def admin_start(args):
     run = args.run
     state = state_of(run)
-    if "admin" in state:
+    if "token" in state.get("admin", {}):
         sys.exit(f"this run already started an admin page on port {state['admin']['port']}")
+    if "admin" in state:
+        end_admin(run, state)
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -151,7 +162,7 @@ def admin_start(args):
 
 def admin(args):
     state = state_of(args.run)
-    if "admin" not in state:
+    if "token" not in state.get("admin", {}):
         sys.exit("start the admin page first: control.py admin-start <run>")
     body = json.loads(Path(args.body).read_text(encoding="utf-8")) if args.body else None
     status, text = call(state["admin"], args.method, args.path, body)
@@ -170,10 +181,7 @@ def stop(args):
     run = args.run
     state = state_of(run)
     if "admin" in state:
-        try:
-            subprocess.run(["kill", str(state.pop("admin")["pid"])], check=False)
-        finally:
-            save_state(run, state)
+        end_admin(run, state)
     shutil.rmtree(run / "copy", ignore_errors=True)
     print(f"copy removed; evidence kept in {run / 'evidence'}")
 

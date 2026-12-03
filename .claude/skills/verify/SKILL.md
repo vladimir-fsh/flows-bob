@@ -25,7 +25,7 @@ The commands are short-lived, so there is no server to wait for. The admin page 
 python3 .claude/skills/verify/scripts/control.py admin-start "$RUN"
 ```
 
-It serves the copy's page on a free port and returns after the page answers, which takes up to half a minute because the page reads both source plugins from GitHub first. Ready is the line `admin page ready at http://127.0.0.1:<port>/`.
+It serves the copy's page on a free port and returns after the page answers, which takes up to half a minute because the page reads both source plugins from GitHub first. Ready is the line `admin page ready at http://127.0.0.1:<port>/`. If the command was interrupted before that line, run it again: it ends the server the first attempt left and starts a new one.
 
 ## Doctor
 

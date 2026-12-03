@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 HELPER = Path(".claude/skills/verify/scripts/control.py")
 REPO = Path(__file__).resolve().parents[1]
@@ -27,6 +28,17 @@ import os, time
 open("admin.pid", "w").write(str(os.getpid()))
 time.sleep(600)
 """
+ANSWERS_AFTER_A_WHILE = """
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import os, sys, time
+open("admin.pid", "w").write(str(os.getpid()))
+time.sleep(1)
+class Page(BaseHTTPRequestHandler):
+    def log_message(self, *args): pass
+    def do_GET(self):
+        self.send_response(200); self.end_headers(); self.wfile.write(b'<meta name="flows-token" content="t">')
+HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), Page).serve_forever()
+"""
 FAILS_TO_START = """
 import sys
 print("cannot read the sources", flush=True)
@@ -34,9 +46,14 @@ sys.exit(1)
 """
 
 
+def environment_without_the_callers_git(**added):
+    kept = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    return {**kept, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", **added}
+
+
 def git(checkout, *arguments):
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *arguments],
-                   cwd=checkout, check=True, capture_output=True)
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *arguments], cwd=checkout,
+                          env=environment_without_the_callers_git(), check=True, capture_output=True, text=True).stdout
 
 
 def alive(pid):
@@ -68,7 +85,8 @@ class Run(unittest.TestCase):
 
     def control(self, *arguments, checkout=REPO):
         return subprocess.run([sys.executable, str(HELPER), *map(str, arguments)], cwd=checkout,
-                              env={**os.environ, "TMPDIR": str(self.scratch)}, capture_output=True, text=True)
+                              env=environment_without_the_callers_git(TMPDIR=str(self.scratch)),
+                              capture_output=True, text=True)
 
     def run_with_admin(self, admin_script):
         run = self.scratch / "run"
@@ -88,9 +106,22 @@ class Run(unittest.TestCase):
         self.started.append(pid)
         return pid
 
+    def cut_short(self, run):
+        starting = subprocess.Popen([sys.executable, str(HELPER), "admin-start", str(run)], cwd=REPO,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(starting.kill)
+        pid = self.pid_of_admin(run)
+        deadline = time.monotonic() + 10
+        while '"admin"' not in (run / "run.json").read_text(encoding="utf-8"):
+            self.assertLess(time.monotonic(), deadline, "the start never recorded its server")
+            time.sleep(0.05)
+        starting.terminate()
+        starting.wait()
+        return pid
+
 
 class Start(Run):
-    def test_the_copy_holds_a_new_file_that_git_does_not_track_yet(self):
+    def sets_copied_from_a_checkout_with_a_new_file(self):
         checkout = self.scratch / "checkout"
         (checkout / HELPER.parent).mkdir(parents=True)
         shutil.copy2(REPO / HELPER, checkout / HELPER)
@@ -106,9 +137,33 @@ class Start(Run):
         started = self.control("start", checkout=checkout)
 
         self.assertEqual(started.returncode, 0, started.stderr)
-        copy = Path(started.stdout.strip()) / "copy"
-        self.assertEqual(sorted(path.name for path in (copy / "sets").iterdir()), ["new-draft.json", "tracked.json"])
-        self.assertFalse((copy / "ignored.txt").exists())
+        self.copy = Path(started.stdout.strip()) / "copy"
+        return sorted(path.name for path in (self.copy / "sets").iterdir())
+
+    def test_the_copy_holds_a_new_file_that_git_does_not_track_yet(self):
+        self.assertEqual(self.sets_copied_from_a_checkout_with_a_new_file(), ["new-draft.json", "tracked.json"])
+        self.assertFalse((self.copy / "ignored.txt").exists())
+
+    def test_git_pointed_at_another_repository_leaves_that_repository_alone(self):
+        other = self.scratch / "other"
+        other.mkdir()
+        git(other, "init", "--quiet")
+        git(other, "commit", "--quiet", "--allow-empty", "-m", "theirs")
+
+        with mock.patch.dict(os.environ, {"GIT_DIR": str(other / ".git")}):
+            copied = self.sets_copied_from_a_checkout_with_a_new_file()
+
+        self.assertEqual(git(other, "log", "--format=%s"), "theirs\n")
+        self.assertEqual(copied, ["new-draft.json", "tracked.json"])
+
+    def test_a_git_config_that_signs_commits_does_not_reach_the_checkout_the_test_makes(self):
+        config = self.scratch / "gitconfig"
+        config.write_text("[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = false\n", encoding="utf-8")
+
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(config)}):
+            copied = self.sets_copied_from_a_checkout_with_a_new_file()
+
+        self.assertEqual(copied, ["new-draft.json", "tracked.json"])
 
 
 class AdminStart(Run):
@@ -124,15 +179,48 @@ class AdminStart(Run):
 
     def test_stop_ends_a_server_whose_start_was_cut_short(self):
         run = self.run_with_admin(NEVER_ANSWERS)
-        starting = subprocess.Popen([sys.executable, str(HELPER), "admin-start", str(run)], cwd=REPO,
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        pid = self.pid_of_admin(run)
-        starting.terminate()
-        starting.wait()
+        pid = self.cut_short(run)
 
         self.control("stop", run)
 
         self.assertTrue(gone_within(pid, 5), "the admin page's server is still running after stop")
+
+    def test_a_start_after_one_cut_short_brings_the_page_up(self):
+        run = self.run_with_admin(ANSWERS_AFTER_A_WHILE)
+        first = self.cut_short(run)
+
+        again = self.control("admin-start", run)
+        second = self.pid_of_admin(run)
+        requested = self.control("admin", run, "GET", "/api/state")
+        self.control("stop", run)
+
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertEqual(requested.returncode, 0, requested.stderr)
+        self.assertTrue(gone_within(first, 5), "the server of the start that was cut short is still running")
+        self.assertTrue(gone_within(second, 5), "the admin page's server is still running after stop")
+
+    def test_a_request_after_a_start_cut_short_says_to_start_the_page(self):
+        run = self.run_with_admin(NEVER_ANSWERS)
+        self.cut_short(run)
+
+        requested = self.control("admin", run, "GET", "/api/state")
+        self.control("stop", run)
+
+        self.assertNotEqual(requested.returncode, 0)
+        self.assertIn("admin-start", requested.stderr)
+        self.assertNotIn("Traceback", requested.stderr)
+
+    def test_doctor_says_that_a_start_was_cut_short(self):
+        run = self.run_with_admin(NEVER_ANSWERS)
+        for manifest in ("plugin/.claude-plugin/plugin.json", "plugin/.codex-plugin/plugin.json"):
+            (run / "copy" / manifest).parent.mkdir(parents=True)
+            (run / "copy" / manifest).write_text('{"version": "1"}', encoding="utf-8")
+        self.cut_short(run)
+
+        examined = self.control("doctor", run)
+        self.control("stop", run)
+
+        self.assertIn("its start was cut short", examined.stdout)
 
     def test_a_second_start_keeps_the_log_of_the_first(self):
         run = self.run_with_admin(FAILS_TO_START)
