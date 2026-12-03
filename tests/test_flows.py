@@ -77,7 +77,7 @@ class StepIds(unittest.TestCase):
     def test_a_step_id_with_a_capital_letter_is_refused_with_the_rule(self):
         self.assertEqual(self.problems("Review"), [self.SHAPE])
 
-    def test_every_character_outside_the_rule_is_refused(self):
+    def test_a_step_id_that_breaks_any_part_of_the_rule_is_refused(self):
         for step_id in ("spec attack", " spec", "spec ", "spec`attack", "1st", "a" * 41, "a\u2028b"):
             with self.subTest(step_id=step_id):
                 self.assertEqual(self.problems(step_id), [self.SHAPE])
@@ -254,14 +254,13 @@ class Unquoted(unittest.TestCase):
 
 class Sources(unittest.TestCase):
     def test_no_python_source_holds_an_invisible_character(self):
-        root = Path(__file__).resolve().parents[1]
-        hidden = {
-            f"{path.relative_to(root)}: U+{ord(char):04X}"
-            for path in [*root.glob("scripts/*.py"), *root.glob("tests/*.py")]
+        invisible = {
+            f"{path.relative_to(flows.ROOT)}: U+{ord(char):04X}"
+            for path in [*flows.ROOT.glob("scripts/*.py"), *flows.ROOT.glob("tests/*.py")]
             for char in path.read_text(encoding="utf-8")
             if char != "\n" and unicodedata.category(char) in ("Cc", "Cf", "Zl", "Zp")
         }
-        self.assertEqual(hidden, set())
+        self.assertEqual(invisible, set())
 
 
 if __name__ == "__main__":
