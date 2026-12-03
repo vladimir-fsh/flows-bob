@@ -55,8 +55,6 @@ def gone_within(pid, seconds):
 
 
 class Run(unittest.TestCase):
-    """One run of the helper, in a scratch directory that the test removes."""
-
     def setUp(self):
         self.scratch = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.scratch, ignore_errors=True)
@@ -73,7 +71,6 @@ class Run(unittest.TestCase):
                               env={**os.environ, "TMPDIR": str(self.scratch)}, capture_output=True, text=True)
 
     def run_with_admin(self, admin_script):
-        """A run whose copy holds only this stand-in for the admin page's server."""
         run = self.scratch / "run"
         (run / "evidence").mkdir(parents=True)
         (run / "copy/scripts").mkdir(parents=True)
