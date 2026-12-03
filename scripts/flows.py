@@ -22,7 +22,8 @@ SOURCES = ROOT / "sources.json"
 PLUGIN = ROOT / "plugin"
 SKILLS = PLUGIN / "skills"
 MANIFESTS = (PLUGIN / ".claude-plugin/plugin.json", PLUGIN / ".codex-plugin/plugin.json")
-SET_NAME = re.compile(r"[a-z][a-z0-9-]{0,39}")
+SLUG = re.compile(r"[a-z][a-z0-9-]{0,39}")
+SLUG_RULE = "use lowercase letters, digits and dashes, starting with a letter, 40 at most"
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?\r?\n)---\r?\n", re.DOTALL)
 LOCK = re.compile(r"^disable-model-invocation:[ \t]*true[ \t]*$", re.MULTILINE)
 DESCRIPTION = re.compile(r"^description:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
@@ -152,7 +153,10 @@ def step_problems(steps, where, all_ids, skills):
     leads_somewhere = lambda target: isinstance(target, str) and (target in FIXED_TARGETS or target in all_ids)
     for number, step in enumerate(steps, start=1):
         here = f"{where}, step {number}"
-        if not is_line(step.get("id")) or all_ids.count(step["id"]) > 1:
+        step_id = step.get("id")
+        if is_line(step_id) and not SLUG.fullmatch(step_id):
+            problems.append(f"{here}: id: {SLUG_RULE}")
+        if not is_line(step_id) or all_ids.count(step_id) > 1:
             problems.append(f"{here}: needs an id no other step has")
         for key in ("skill", "note", "check"):
             if step.get(key) and not is_line(step[key]):
@@ -185,8 +189,8 @@ def problems_in(playbook, skills):
         return ["a set is a JSON object"]
     problems = []
     name = playbook.get("name")
-    if not isinstance(name, str) or not SET_NAME.fullmatch(name):
-        problems.append("name: use lowercase letters, digits and dashes, starting with a letter, 40 at most")
+    if not isinstance(name, str) or not SLUG.fullmatch(name):
+        problems.append(f"name: {SLUG_RULE}")
     if not is_line(playbook.get("description")):
         problems.append("description: say on one line when to run this set")
     if not isinstance(playbook.get("enabled"), bool):

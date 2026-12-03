@@ -60,7 +60,7 @@ class Admin:
         return self.rebuilt()
 
     def delete(self, name):
-        if not flows.SET_NAME.fullmatch(name):
+        if not flows.SLUG.fullmatch(name):
             raise Refused(404, "no such set")
         (flows.SETS / f"{name}.json").unlink(missing_ok=True)
         return self.rebuilt()
