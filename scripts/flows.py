@@ -34,6 +34,7 @@ INTRO = (
     "A route under a heading fits when the heading describes the task; a route without one always runs. "
     "If no route of a stage fits, say so and go on to the next stage.\n\n"
     "A step that names a skill means: invoke that skill and follow it to its end before moving on. "
+    "If a step's note and the skill's own text disagree, the note wins. "
     "If the skill is not available, stop and tell the user which plugin to enable.\n\n"
     "Running this playbook is the user's explicit request for each of its steps, including the ones that write tests. "
     "The repository's own rules still decide how a step is done: where they name a way to do it, "

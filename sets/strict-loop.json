@@ -1,0 +1,346 @@
+{
+  "name": "strict-loop",
+  "description": "Take an idea to a tested, reviewed and attacked branch with matt's and pstack's skills: a spec and tickets, then design and build one ticket at a time, then prove, review and attack the whole branch, with a fix loop and a hard limit on every check. Use when the user asks for the strict loop.",
+  "enabled": true,
+  "stages": [
+    {
+      "title": "Plan",
+      "routes": [
+        {
+          "title": "Every task, first: open the log and take in the rules of this run",
+          "steps": [
+            {
+              "id": "log",
+              "skill": "pstack:show-me-your-work",
+              "note": "Log id `log`. This is the LOG rule. Keep `decisions.tsv` for the whole run, starting now. Write one row for every step you finish and one for every yes or no question you answer. The phase cell is the step's log id, which each step states. A question's row gives the answer, the reason and the round, such as `no, round N of M`. The row of a step that ran subagents or outside models lists the models. Each requirement's score is its own row, with the round. A stop on a limit gets a row that names the limit. After any summary of this conversation, read this playbook and the last rows of the log again before the next step"
+            },
+            {
+              "id": "levels",
+              "note": "Log id `levels`. This is the LEVELS rule, for every review and attack in this playbook (`pstack:interrogate`, `matt:code-review`, `pstack:thermo-nuclear-code-quality-review`). Give each finding one level. Blocking: a run on the current commit shows the failure, and it is a bug a user would meet, a failing test, or a mismatch with the spec. A problem that was there before this change never blocks. Important: a real problem that no run proves, or one outside this change. Minor: style, taste, or something that could be better. Only a blocking finding sends you back to fix. Important and minor findings go to the report. Hand this rule to every reviewer and adversary you spawn"
+            },
+            {
+              "id": "fixing",
+              "note": "Log id `fixing`. This is the FIXING rule, for every fix a failed check asks for. Find the root cause first. Then write a failing test for the finding. Then fix it. Change only what the finding requires, with no refactoring on the side. Then run every test. An old test that fails now is part of the same fix, so mend it before you go back to the review"
+            },
+            {
+              "id": "rounds",
+              "note": "Log id `rounds`. This is the ROUNDS rule. A review or attack that you enter again after a fix is a repeat round. A repeat round checks two things only: whether the blocking findings of the round before are fixed, and whether the fix itself broke anything. It does not read the whole diff again. The rule says stop when the round before had blocking findings and this round has as many or more, because the fixes do not converge. On that stop, show the user the findings of both rounds and offer to go back to the architect step"
+            },
+            {
+              "id": "scoring",
+              "note": "Log id `scoring`. This is the SCORING rule, for the Spec axis of `matt:code-review`. Score every requirement from 0 to 10 and link the test or run that proves the score. Without proof a score is 5 at most. The scale: 0 is not done; 3 is the main scenario failing; 5 is the main scenario working but not proven by a run, or with important cases missed; 7 is working and proven, with gaps at the edges; 9 is done in full and proven by tests and on the app; 10 is the same with every edge case of the spec closed. The report carries a table of requirement, score, proof and what is missing for a 10, then the lowest and the mean score. The threshold is 8: a requirement below it sends you back to fix, and that return counts under LIMITS. The rule says stop when a score did not rise after its fix. Put this rule in the Spec sub-agent's brief and lift its word limit for the table"
+            },
+            {
+              "id": "limits",
+              "note": "Log id `limits`. This is the LIMITS rule. Every number that bounds a loop lives here and nowhere else. Spec edits: 2. Design fix rounds for one ticket: 2. Returns that the attack of the Test stage may cause: 2. Returns from failed checks: the rule says stop when a return would be the 4th from any check, or the 3rd from the same check. The Build stage keeps that count for each ticket and starts it again at the next ticket. The Test stage keeps one count for the whole stage. Count from the rows of the log. On any stop, report every open problem with its proof. The only clean end of this playbook is the final run of the Test stage passing"
+            },
+            {
+              "id": "local",
+              "note": "Log id `local`. This is the LOCAL rule. Commit to the current branch only. Never push and never open a pull request: this playbook has no ship stage"
+            }
+          ]
+        },
+        {
+          "title": "A clear idea to sharpen into tickets",
+          "steps": [
+            {
+              "id": "grill",
+              "skill": "matt:grill-with-docs",
+              "note": "Log id `grill`"
+            }
+          ]
+        },
+        {
+          "title": "A huge, foggy job",
+          "steps": [
+            {
+              "id": "wayfinder",
+              "skill": "matt:wayfinder",
+              "note": "Log id `wayfinder`. The destination is a set of decisions firm enough to write one spec from"
+            }
+          ]
+        },
+        {
+          "title": "Every task, last: write the spec, attack it, cut the tickets",
+          "steps": [
+            {
+              "id": "spec",
+              "skill": "matt:to-spec",
+              "note": "Log id `spec`"
+            },
+            {
+              "id": "spec-attack",
+              "skill": "pstack:interrogate",
+              "note": "Log id `spec-attack`. Scope: the spec, as a design. A proven problem is a finding that interrogate verified by a run. After a spec edit this is a repeat round under ROUNDS",
+              "check": "Did it prove a problem in the spec",
+              "yes": "next",
+              "no": "tickets"
+            },
+            {
+              "id": "spec-edit",
+              "note": "Log id `spec-edit`. Edit nothing when the spec edits of LIMITS are used up, or when ROUNDS says stop. In that case show the user every open finding with its proof, and cut no tickets. Otherwise edit the spec for each proven problem and for nothing else",
+              "check": "Did you edit the spec",
+              "yes": "spec-attack",
+              "no": "stop"
+            },
+            {
+              "id": "tickets",
+              "skill": "matt:to-tickets",
+              "note": "Log id `tickets`. Mark every ticket as shape settled or shape contested, and say why. When in doubt, mark it contested. Write acceptance criteria that SCORING can score one by one"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Design, for the current ticket",
+      "routes": [
+        {
+          "steps": [
+            {
+              "id": "ticket",
+              "note": "Log id `ticket`. Take the next unbuilt ticket in dependency order, one that no unbuilt ticket blocks. Write down the commit it starts from. Its count of returns starts at zero"
+            },
+            {
+              "id": "architect",
+              "skill": "pstack:architect",
+              "note": "Log id `architect`. Sketch the types and signatures for this ticket only, starting from the ticket's mark and its reason. Do not run arena from inside it",
+              "check": "Did more than one admissible shape come out, with nothing in the spec to choose between them",
+              "yes": "next",
+              "no": "implement"
+            },
+            {
+              "id": "arena",
+              "skill": "pstack:arena",
+              "note": "Log id `arena`. Each candidate writes this ticket's code in one of the rival shapes. Take the best version and commit it to this branch by LOCAL"
+            },
+            {
+              "id": "design-attack",
+              "skill": "pstack:interrogate",
+              "note": "Log id `design-attack`. Scope: the version the arena picked, as the diff from the ticket's start commit. Level each finding by LEVELS. After a fix this is a repeat round under ROUNDS",
+              "check": "Did it leave a blocking finding",
+              "yes": "next",
+              "no": "arena-tests"
+            },
+            {
+              "id": "design-budget",
+              "note": "Log id `design-budget`. Count the fix rounds already made on this ticket's arena version. When the design fix rounds of LIMITS are used up, put the findings still open into the report with their proof",
+              "check": "Is a fix round left",
+              "yes": "next",
+              "no": "arena-tests"
+            },
+            {
+              "id": "design-cause",
+              "skill": "pstack:principle-fix-root-causes",
+              "note": "Log id `design-cause`. Go no further when ROUNDS says stop. Otherwise trace each blocking finding to its root cause",
+              "check": "Do the rules let this fix go ahead",
+              "yes": "next",
+              "no": "stop"
+            },
+            {
+              "id": "design-fix",
+              "skill": "pstack:tdd",
+              "note": "Log id `design-fix`. Fix the picked version by FIXING",
+              "then": "design-attack"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Build, for the current ticket",
+      "routes": [
+        {
+          "title": "The arena did not run for this ticket",
+          "steps": [
+            {
+              "id": "implement",
+              "skill": "matt:implement",
+              "note": "Log id `implement`. Build the current ticket. Take the seams for its tests from the architect's sketch and do not ask the user to confirm them. Its call to code-review is this ticket's one full review: the fixed point is the ticket's start commit, so do not ask the user for it, and LEVELS and SCORING apply, scored against the ticket's acceptance criteria. LOCAL applies to its commit"
+            }
+          ]
+        },
+        {
+          "title": "The arena ran for this ticket",
+          "steps": [
+            {
+              "id": "arena-tests",
+              "skill": "matt:tdd",
+              "note": "Log id `arena-tests`. The code is already there. Write a test for each acceptance criterion that no test covers yet, and make it pass where it fails. Take the seams from the architect's sketch and do not ask the user to confirm them"
+            },
+            {
+              "id": "arena-review",
+              "skill": "matt:code-review",
+              "note": "Log id `arena-review`. This is the ticket's one full review. The fixed point is the ticket's start commit, so do not ask the user for it. LEVELS and SCORING apply, scored against the ticket's acceptance criteria"
+            }
+          ]
+        },
+        {
+          "title": "Every ticket: gate the review, clean up, verify",
+          "steps": [
+            {
+              "id": "review-gate",
+              "note": "Log id `review-gate`. Read the verdict of this ticket's latest code-review round",
+              "check": "Did it leave a blocking finding, or a requirement below the SCORING threshold",
+              "yes": "build-cause",
+              "no": "next"
+            },
+            {
+              "id": "typescript",
+              "skill": "pstack:typescript-best-practices",
+              "note": "Log id `typescript`. Bring every .ts and .tsx file this ticket touched in line with it. Skip this step when the ticket touched none"
+            },
+            {
+              "id": "deslop",
+              "skill": "pstack:deslop",
+              "note": "Log id `deslop`. Scope: the diff from the ticket's start commit"
+            },
+            {
+              "id": "comments",
+              "skill": "pstack:no-comments",
+              "note": "Log id `comments`. Scope: the diff from the ticket's start commit. Do not run arena from inside it"
+            },
+            {
+              "id": "verify",
+              "note": "Log id `verify`. Run every test, then check the ticket on the running app, with the repository's verification skill when it has one",
+              "check": "Did every test pass and the app do what the ticket asks",
+              "yes": "next",
+              "no": "build-cause"
+            },
+            {
+              "id": "ticket-done",
+              "note": "Log id `ticket-done`. Commit the ticket by LOCAL and mark it built",
+              "check": "Is every ticket built",
+              "yes": "blast",
+              "no": "ticket"
+            }
+          ]
+        },
+        {
+          "title": "Only when a check of this ticket sent you here: fix, then go back to the review gate",
+          "steps": [
+            {
+              "id": "build-cause",
+              "skill": "pstack:principle-fix-root-causes",
+              "note": "Log id `build-cause`. Count this return for the ticket. Go no further when LIMITS, ROUNDS or SCORING says stop. Otherwise trace what failed to its root cause",
+              "check": "Do the rules let this return go ahead",
+              "yes": "next",
+              "no": "stop"
+            },
+            {
+              "id": "build-fix",
+              "skill": "pstack:tdd",
+              "note": "Log id `build-fix`. Fix by FIXING"
+            },
+            {
+              "id": "re-review",
+              "skill": "matt:code-review",
+              "note": "Log id `re-review`. A repeat round under ROUNDS, from the same fixed point. Score again only the requirements that were below the SCORING threshold",
+              "then": "review-gate"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Test, for the whole branch",
+      "routes": [
+        {
+          "title": "Every branch: prove, review, attack, finish",
+          "steps": [
+            {
+              "id": "blast",
+              "skill": "pstack:blast-radius",
+              "note": "Log id `blast`. Scope: the whole branch against its base. One pass by you: do not run it as an arena",
+              "check": "Did it prove that the branch breaks something",
+              "yes": "test-cause",
+              "no": "next"
+            },
+            {
+              "id": "verification",
+              "skill": "pstack:create-verification-skill",
+              "note": "Log id `verification`. Skip this step when the repository already has a verification skill"
+            },
+            {
+              "id": "swarm",
+              "skill": "pstack:swarm",
+              "note": "Log id `swarm`. The workers run the test suite and drive the app through the spec's user stories with the verification skill, on the current commit",
+              "check": "Did every worker report PASS, with no gap",
+              "yes": "next",
+              "no": "test-cause"
+            },
+            {
+              "id": "branch-review",
+              "skill": "matt:code-review",
+              "note": "Log id `branch-review`. The fixed point is the branch's base, so do not ask the user for it. LEVELS and SCORING apply, scored against the spec's user stories. After a fix this is a repeat round under ROUNDS that scores again only the stories that were below the threshold",
+              "check": "Did it leave a blocking finding, or a user story below the SCORING threshold",
+              "yes": "test-cause",
+              "no": "next"
+            },
+            {
+              "id": "attack",
+              "skill": "pstack:interrogate",
+              "note": "Log id `attack`. Scope: the whole diff of the branch. Level each finding by LEVELS. After a fix this is a repeat round under ROUNDS",
+              "check": "Did it leave a blocking finding",
+              "yes": "next",
+              "no": "quality"
+            },
+            {
+              "id": "attack-budget",
+              "note": "Log id `attack-budget`. Count the returns this attack has already caused in this stage. When the attack's returns of LIMITS are used up, put the findings still open into the report with their proof",
+              "check": "Is a return left",
+              "yes": "test-cause",
+              "no": "next"
+            },
+            {
+              "id": "quality",
+              "skill": "pstack:thermo-nuclear-code-quality-review",
+              "note": "Log id `quality`. One pass in the whole run: skip this step when it has already run. Apply the restructurings that do not change behaviour, then run every test. Level the rest by LEVELS for the report. Nothing it finds sends you back"
+            },
+            {
+              "id": "final",
+              "note": "Log id `final`. Run every test and drive the app on the last commit, after every edit above. The playbook may end only after this step passes",
+              "check": "Did every test pass and the app behave on the last commit",
+              "yes": "next",
+              "no": "test-cause"
+            },
+            {
+              "id": "report",
+              "note": "Log id `report`. Write the report: the SCORING table, every finding still open with its level and proof, and each limit that was reached. Then close the log as `pstack:show-me-your-work` says",
+              "then": "stop"
+            }
+          ]
+        },
+        {
+          "title": "Only when a check of this stage sent you here: fix, then start the stage again",
+          "steps": [
+            {
+              "id": "test-cause",
+              "skill": "pstack:principle-fix-root-causes",
+              "note": "Log id `test-cause`. Count this return for the stage. Go no further when LIMITS, ROUNDS or SCORING says stop. Otherwise trace what failed to its root cause",
+              "check": "Do the rules let this return go ahead",
+              "yes": "next",
+              "no": "stop"
+            },
+            {
+              "id": "test-fix",
+              "skill": "pstack:tdd",
+              "note": "Log id `test-fix`. Fix by FIXING"
+            },
+            {
+              "id": "test-deslop",
+              "skill": "pstack:deslop",
+              "note": "Log id `test-deslop`. Scope: this fix"
+            },
+            {
+              "id": "test-comments",
+              "skill": "pstack:no-comments",
+              "note": "Log id `test-comments`. Scope: this fix. Do not run arena from inside it",
+              "then": "blast"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
