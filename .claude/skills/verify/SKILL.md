@@ -7,7 +7,7 @@ description: "Drive flows-bob the way its user does and capture proof: the build
 
 flows-bob turns the sets in `sets/` into playbooks under `plugin/skills/`. A user touches it in three ways: the commands `python3 scripts/flows.py build` and `check`, the playbook text an agent then reads, and the admin page served by `python3 scripts/admin.py`.
 
-Every drive runs on a disposable copy, never on the checkout. `build` rewrites `plugin/skills/` and bumps the version, and the admin page's save writes `sets/`. In a checkout that has `../matt-skills-bob` beside it, `build` also reruns that repository's port and edits its working tree. The copy has no sibling checkouts, so it reads both source plugins from GitHub and needs the network.
+Every drive runs on a disposable copy, never on the checkout. `build` rewrites `plugin/skills/` and bumps the version, and the admin page's save writes `sets/`. In a checkout that has `../matt-skills-bob` or `../pstack-bob` beside it, `build` also reruns that repository's port and edits its working tree. The copy has no sibling checkouts, so it reads both source plugins from GitHub and needs the network.
 
 `control.py` below is `.claude/skills/verify/scripts/control.py`. Read [features/README.md](features/README.md) before driving, then use the file of the feature you changed.
 

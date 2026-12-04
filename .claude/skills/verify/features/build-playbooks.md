@@ -28,5 +28,5 @@ Preconditions:
 ## Gotchas
 
 - Every build that changes playbook text raises the version, so two builds in one change raise it twice.
-- In a checkout with `../matt-skills-bob` beside it, the build reruns that repository's port. The copy has no such sibling, so this is not exercised here.
+- In a checkout with `../matt-skills-bob` or `../pstack-bob` beside it, the build reruns that repository's port. The copy has no such sibling, so this is not exercised here.
 - A set with `"enabled": false` gets no playbook.
