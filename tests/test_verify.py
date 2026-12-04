@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -33,7 +34,9 @@ HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), Page).ser
 
 SERVES_A_PAGE_WITHOUT_A_TOKEN = RECORDS_ITS_PID + serves(b"<html></html>")
 NEVER_ANSWERS = RECORDS_ITS_PID + "time.sleep(600)\n"
-ANSWERS_ON_ITS_SECOND_START = RECORDS_ITS_PID + "if first_start:\n    time.sleep(600)\n" + serves(b'<meta name="flows-token" content="t">')
+PAGE_WITH_A_TOKEN = b'<meta name="flows-token" content="t">'
+ANSWERS = RECORDS_ITS_PID + serves(PAGE_WITH_A_TOKEN)
+ANSWERS_ON_ITS_SECOND_START = RECORDS_ITS_PID + "if first_start:\n    time.sleep(600)\n" + serves(PAGE_WITH_A_TOKEN)
 FAILS_TO_START = """
 import sys
 print("cannot read the sources", flush=True)
@@ -198,6 +201,22 @@ class AdminStart(Run):
         self.assertEqual(requested.returncode, 0, requested.stderr)
         self.assertTrue(gone_within(first, 5), "the server of the start that was cut short is still running")
         self.assertTrue(gone_within(second, 5), "the admin page's server is still running after stop")
+
+    def test_a_proxy_named_by_the_environment_does_not_stand_before_the_page(self):
+        run = self.run_with_admin(ANSWERS)
+        with socket.socket() as nobody_listens:
+            nobody_listens.bind(("127.0.0.1", 0))
+            proxy = f"http://127.0.0.1:{nobody_listens.getsockname()[1]}"
+            with mock.patch.dict(os.environ, {"http_proxy": proxy, "HTTP_PROXY": proxy}):
+                for name in ("no_proxy", "NO_PROXY"):
+                    os.environ.pop(name, None)
+                started = self.control("admin-start", run)
+                self.pid_of_admin(run)
+                requested = self.control("admin", run, "GET", "/api/state")
+                self.control("stop", run)
+
+        self.assertEqual(started.returncode, 0, started.stderr)
+        self.assertEqual(requested.returncode, 0, requested.stderr)
 
     def test_a_request_after_a_start_cut_short_says_to_start_the_page(self):
         run = self.run_with_admin(NEVER_ANSWERS)

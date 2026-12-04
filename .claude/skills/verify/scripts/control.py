@@ -21,6 +21,7 @@ REPO = Path(__file__).resolve().parents[4]
 SIBLINGS = ("matt-skills-bob", "pstack-bob")
 TOKEN = re.compile(r'name="flows-token" content="([^"]+)"')
 STARTUP_SECONDS = 120
+PAST_ANY_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 class NotReady(Exception):
@@ -115,7 +116,7 @@ def call(page, method, path, body=None):
         headers={"X-Flows-Token": page["token"], "Content-Type": "application/json"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=120) as response:
+        with PAST_ANY_PROXY.open(request, timeout=120) as response:
             return response.status, response.read().decode("utf-8")
     except urllib.error.HTTPError as refused:
         return refused.code, refused.read().decode("utf-8")
@@ -143,7 +144,7 @@ def token_of(process, port, log_path):
         if process.poll() is not None:
             raise NotReady(f"the admin page stopped while starting; read {log_path}")
         try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as response:
+            with PAST_ANY_PROXY.open(f"http://127.0.0.1:{port}/", timeout=5) as response:
                 token = TOKEN.search(response.read().decode("utf-8"))
         except OSError:
             time.sleep(0.5)
