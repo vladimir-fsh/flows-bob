@@ -2,7 +2,7 @@
 
 Playbooks assembled from other plugins' skills, for Claude Code and Codex. A playbook is a set: stages in order, each with one or more routes, and each route a run of steps that name the skills to run, with yes or no questions that decide where to go next.
 
-Each enabled set becomes one skill of the `flows` plugin, such as `flows:matt-flow`.
+Each enabled set becomes one skill of the `flows` plugin, such as `flows:strict-loop`.
 
 ## Assemble a set
 

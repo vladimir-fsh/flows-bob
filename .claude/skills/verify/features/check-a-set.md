@@ -22,10 +22,10 @@ Preconditions:
 - A fresh run, and `control doctor "$RUN"` exits 0.
 
 - **Pass.** Run `control cli "$RUN" check`. Exit code 0 and stdout is `Every set names skills its sources ship, and plugin/skills is what sets/ generates.`
-- **Badly shaped step id.** In `$RUN/copy/sets/matt-flow.json` change the first step's `"id": "research"` to `"id": "Review"`. Run `control cli "$RUN" check`. Exit code 1 and stderr is `matt-flow: stage 1, route 1, step 1: id: use lowercase letters, digits and dashes, starting with a letter, 40 at most`.
-- **Blank step id.** Change that id to `""`. Run `control cli "$RUN" check`. Exit code 1 and stderr holds `matt-flow: stage 1, route 1, step 1: needs an id no other step has` and no line about its shape.
+- **Badly shaped step id.** In `$RUN/copy/sets/strict-loop.json` change the first step's `"id": "log"` to `"id": "Review"`. Run `control cli "$RUN" check`. Exit code 1 and stderr is `strict-loop: stage 1, route 1, step 1: id: use lowercase letters, digits and dashes, starting with a letter, 40 at most`.
+- **Blank step id.** Change that id to `""`. Run `control cli "$RUN" check`. Exit code 1 and stderr holds `strict-loop: stage 1, route 1, step 1: needs an id no other step has` and no line about its shape.
 - **Unknown skill.** Restore the id and change that step's `"skill"` to `"matt:gone"`. Run `control cli "$RUN" check`. Exit code 1 and stderr holds `` `matt:gone` is not a skill of any source ``.
-- **Stale playbooks.** Restore the set, then change one word of a note in `$RUN/copy/sets/matt-loop.json`. Run `control cli "$RUN" check`. Exit code 1 and stderr is `plugin/skills differs from what sets/ generates; run scripts/flows.py build`.
+- **Stale playbooks.** Restore the set, then change one word of a note in `$RUN/copy/sets/strict-loop.json`. Run `control cli "$RUN" check`. Exit code 1 and stderr is `plugin/skills differs from what sets/ generates; run scripts/flows.py build`.
 
 ## Gotchas
 

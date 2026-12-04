@@ -25,7 +25,7 @@ Preconditions:
 - **Step ids.** Run `grep -cE '^[0-9]+\. `[a-z][a-z0-9-]*`: ' "$RUN/copy/plugin/skills/strict-loop/SKILL.md"`. The count equals the number of steps in `$RUN/copy/sets/strict-loop.json`, and the ids appear in the set's order.
 - **Opening sentence.** Run `grep -c "The word in backticks after a step's number is the step's id" "$RUN/copy/plugin/skills/strict-loop/SKILL.md"`. The count is 1.
 - **Branches.** Run `grep -cE '(to|of) step `' "$RUN/copy/plugin/skills/strict-loop/SKILL.md"`. The count is 0.
-- **A new step.** Add a step `{"id": "probe", "note": "Say hello"}` at the end of a route in `$RUN/copy/sets/matt-flow.json`, run `control cli "$RUN" build`, and read the route in `$RUN/copy/plugin/skills/matt-flow/SKILL.md`. Its last line is `N. \`probe\`: Say hello.`
+- **A new step.** Add a step `{"id": "probe", "note": "Say hello"}` at the end of a route in `$RUN/copy/sets/strict-loop.json`, run `control cli "$RUN" build`, and read the route in `$RUN/copy/plugin/skills/strict-loop/SKILL.md`. Its last line is `N. \`probe\`: Say hello.`
 - **Proof.** Copy the playbook to `$RUN/evidence/`.
 
 ## Gotchas

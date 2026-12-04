@@ -21,7 +21,7 @@ Preconditions:
 - A fresh run, and `control doctor "$RUN"` exits 0. Note the version it prints.
 
 - **Current.** Run `control cli "$RUN" build`. Exit code 0 and stdout is `plugin/skills is current, plugin version <the noted version>.`
-- **Generate and bump.** Change one word of a note in `$RUN/copy/sets/matt-loop.json`. Run `control cli "$RUN" build`. Exit code 0, stdout names the next patch version, `$RUN/copy/plugin/skills/matt-loop/SKILL.md` holds the new word, and both `$RUN/copy/plugin/.claude-plugin/plugin.json` and `$RUN/copy/plugin/.codex-plugin/plugin.json` carry the new version.
+- **Generate and bump.** Change one word of a note in `$RUN/copy/sets/strict-loop.json`. Run `control cli "$RUN" build`. Exit code 0, stdout names the next patch version, `$RUN/copy/plugin/skills/strict-loop/SKILL.md` holds the new word, and both `$RUN/copy/plugin/.claude-plugin/plugin.json` and `$RUN/copy/plugin/.codex-plugin/plugin.json` carry the new version.
 - **Check agrees.** Run `control cli "$RUN" check`. Exit code 0.
 - **Refuse.** Change a step id in a set to `Review`. Run `control cli "$RUN" build`. Exit code 1, stderr names the set and the step, and no file under `$RUN/copy/plugin/` changed.
 
