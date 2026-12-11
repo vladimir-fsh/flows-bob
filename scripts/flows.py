@@ -166,7 +166,9 @@ def step_problems(steps, where, all_ids, skills):
         if not skill and not step.get("note"):
             problems.append(f"{here}: name a skill or write an instruction")
         if isinstance(skill, str) and skill:
-            if skill not in skills:
+            if ":" not in skill:
+                problems.append(f"{here}: name the skill `{skill}` as <plugin>:<skill>")
+            elif skill not in skills:
                 problems.append(f"{here}: `{skill}` is not a skill of any source")
             elif skills[skill].locked and not skills[skill].unlockable:
                 problems.append(f"{here}: only the user can start `{skill}`; unlock it in its port first")

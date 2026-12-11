@@ -55,6 +55,7 @@ class ProblemsIn(unittest.TestCase):
             {"id": "d", "note": "Check", "check": "Done?", "yes": "next", "no": "next"},
             {"id": "e", "note": "Check", "check": "Done?", "yes": "nowhere", "no": "stop"},
             {"id": "a", "note": "Twice"},
+            {"id": "f", "skill": "tdd"},
         ]
         self.assertEqual(flows.problems_in(playbook(steps), SKILLS), [
             "stage 1, route 1, step 1: needs an id no other step has",
@@ -64,6 +65,7 @@ class ProblemsIn(unittest.TestCase):
             "stage 1, route 1, step 4: yes and no lead to the same place",
             "stage 1, route 1, step 5: yes and no each lead to next, stop, or another step",
             "stage 1, route 1, step 6: needs an id no other step has",
+            "stage 1, route 1, step 7: name the skill `tdd` as <plugin>:<skill>",
         ])
 
 
