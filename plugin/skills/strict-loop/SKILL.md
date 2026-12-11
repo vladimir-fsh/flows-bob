@@ -48,7 +48,8 @@ At a question, answer yes or no from what you observed in this run, then follow 
 4. `design-attack`: Run `pstack:interrogate`. Scope: the version the arena picked, as the diff from the ticket's start commit. Level each finding by LEVELS. After a fix this is a repeat round under ROUNDS. Did it leave a blocking finding? If yes, go on to step 5. If no, go on to step 1 of "The arena ran for this ticket" in stage 3.
 5. `design-budget`: Count the fix rounds already made on this ticket's arena version. When the design fix rounds of LIMITS are used up, put the findings still open into the report with their proof. Is a fix round left? If yes, go on to step 6. If no, go on to step 1 of "The arena ran for this ticket" in stage 3.
 6. `design-cause`: Run `pstack:principle-fix-root-causes`. Go no further when ROUNDS says stop. Otherwise trace each blocking finding to its root cause. Do the rules let this fix go ahead? If yes, go on to step 7. If no, stop and report to the user.
-7. `design-fix`: Run `pstack:tdd`. Fix the picked version by FIXING. Then go back to step 4.
+7. `design-premise`: Run `pstack:principle-attack-the-premise`. Skip this step unless an earlier fix that rests on the same premise already failed this same check. Otherwise write that premise down and test it directly before you write the next fix.
+8. `design-fix`: Run `pstack:tdd`. Fix the picked version by FIXING. Then go back to step 4.
 
 ## Stage 3: Build, for the current ticket
 
@@ -64,17 +65,19 @@ At a question, answer yes or no from what you observed in this run, then follow 
 ### Every ticket: gate the review, clean up, verify
 
 1. `review-gate`: Read the verdict of this ticket's latest code-review round. Did it leave a blocking finding, or a requirement below the SCORING threshold? If yes, go on to step 1 of "Only when a check of this ticket sent you here: fix, then go back to the review gate" in stage 3. If no, go on to step 2.
-2. `typescript`: Run `pstack:typescript-best-practices`. Bring every .ts and .tsx file this ticket touched in line with it. Skip this step when the ticket touched none.
-3. `deslop`: Run `pstack:deslop`. Scope: the diff from the ticket's start commit.
-4. `comments`: Run `pstack:no-comments`. Scope: the diff from the ticket's start commit. Do not run arena from inside it.
-5. `verify`: Run every test, then check the ticket on the running app, with the repository's verification skill when it has one. Did every test pass and the app do what the ticket asks? If yes, go on to step 6. If no, go on to step 1 of "Only when a check of this ticket sent you here: fix, then go back to the review gate" in stage 3.
-6. `ticket-done`: Commit the ticket by LOCAL and mark it built. Is every ticket built? If yes, go on to step 1 of "Every branch: prove, review, attack, finish" in stage 4. If no, go back to step 1 in stage 2.
+2. `behavior`: Run `pstack:principle-test-behavior-not-implementation`. Scope: the tests in the diff from the ticket's start commit. Rewrite each test that asserts internals so it asserts what the code's users can observe.
+3. `typescript`: Run `pstack:typescript-best-practices`. Bring every .ts and .tsx file this ticket touched in line with it. Skip this step when the ticket touched none.
+4. `deslop`: Run `pstack:deslop`. Scope: the diff from the ticket's start commit.
+5. `comments`: Run `pstack:no-comments`. Scope: the diff from the ticket's start commit. Do not run arena from inside it.
+6. `verify`: Run every test, then check the ticket on the running app, with the repository's verification skill when it has one. Did every test pass and the app do what the ticket asks? If yes, go on to step 7. If no, go on to step 1 of "Only when a check of this ticket sent you here: fix, then go back to the review gate" in stage 3.
+7. `ticket-done`: Commit the ticket by LOCAL and mark it built. Is every ticket built? If yes, go on to step 1 of "Every branch: prove, review, attack, finish" in stage 4. If no, go back to step 1 in stage 2.
 
 ### Only when a check of this ticket sent you here: fix, then go back to the review gate
 
 1. `build-cause`: Run `pstack:principle-fix-root-causes`. Count this return for the ticket. Go no further when LIMITS, ROUNDS or SCORING says stop. Otherwise trace what failed to its root cause. Do the rules let this return go ahead? If yes, go on to step 2. If no, stop and report to the user.
-2. `build-fix`: Run `pstack:tdd`. Fix by FIXING.
-3. `re-review`: Run `matt:code-review`. A repeat round under ROUNDS, from the same fixed point. Score again only the requirements that were below the SCORING threshold. Then go back to step 1 of "Every ticket: gate the review, clean up, verify" in stage 3.
+2. `build-premise`: Run `pstack:principle-attack-the-premise`. Skip this step unless an earlier fix that rests on the same premise already failed this same check. Otherwise write that premise down and test it directly before you write the next fix.
+3. `build-fix`: Run `pstack:tdd`. Fix by FIXING.
+4. `re-review`: Run `matt:code-review`. A repeat round under ROUNDS, from the same fixed point. Score again only the requirements that were below the SCORING threshold. Then go back to step 1 of "Every ticket: gate the review, clean up, verify" in stage 3.
 
 ## Stage 4: Test, for the whole branch
 
@@ -93,6 +96,8 @@ At a question, answer yes or no from what you observed in this run, then follow 
 ### Only when a check of this stage sent you here: fix, then start the stage again
 
 1. `test-cause`: Run `pstack:principle-fix-root-causes`. Count this return for the stage. Go no further when LIMITS, ROUNDS or SCORING says stop. Otherwise trace what failed to its root cause. Do the rules let this return go ahead? If yes, go on to step 2. If no, stop and report to the user.
-2. `test-fix`: Run `pstack:tdd`. Fix by FIXING.
-3. `test-deslop`: Run `pstack:deslop`. Scope: this fix.
-4. `test-comments`: Run `pstack:no-comments`. Scope: this fix. Do not run arena from inside it. Then go back to step 1 of "Every branch: prove, review, attack, finish" in stage 4.
+2. `test-premise`: Run `pstack:principle-attack-the-premise`. Skip this step unless an earlier fix that rests on the same premise already failed this same check. Otherwise write that premise down and test it directly before you write the next fix.
+3. `test-fix`: Run `pstack:tdd`. Fix by FIXING.
+4. `test-behavior`: Run `pstack:principle-test-behavior-not-implementation`. Scope: the tests in this fix. Rewrite each test that asserts internals so it asserts what the code's users can observe.
+5. `test-deslop`: Run `pstack:deslop`. Scope: this fix.
+6. `test-comments`: Run `pstack:no-comments`. Scope: this fix. Do not run arena from inside it. Then go back to step 1 of "Every branch: prove, review, attack, finish" in stage 4.
