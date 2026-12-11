@@ -16,7 +16,7 @@
             },
             {
               "id": "levels",
-              "note": "This is the LEVELS rule, for every review and attack in this playbook (`pstack:interrogate`, `matt:code-review`, `pstack:thermo-nuclear-code-quality-review`). Give each finding one level. Blocking: a run on the current commit shows the failure, and it is a bug a user would meet, a failing test, or a mismatch with the spec. A problem that was there before this change never blocks. Important: a real problem that no run proves, or one outside this change. Minor: style, taste, or something that could be better. Only a blocking finding sends you back to fix. Important and minor findings go to the report. Hand this rule to every reviewer and adversary you spawn"
+              "note": "This is the LEVELS rule, for every review and attack in this playbook (`pstack:interrogate`, `matt:code-review`, `pstack:thermo-nuclear-code-quality-review`). Give each finding one level. Blocking: a run on the current commit shows the failure, and it is a bug a user would meet, a failing test, or a mismatch with the spec. A problem that was there before this change never blocks. A rare case never blocks either: an input or a setup that no product reaches in normal use, such as a script that dispatches the same event twice or two copies of a library on one page. No fix writes code for a rare case; the report lists it as a known limit. Important: a real problem that no run proves, or one outside this change. Minor: style, taste, or something that could be better. Only a blocking finding sends you back to fix. Important and minor findings go to the report. Hand this rule to every reviewer and adversary you spawn"
             },
             {
               "id": "fixing",
@@ -69,14 +69,14 @@
             {
               "id": "spec-attack",
               "skill": "pstack:interrogate",
-              "note": "Scope: the spec, as a design. A proven problem is a finding that interrogate verified by a run. After a spec edit this is a repeat round under ROUNDS",
-              "check": "Did it prove a problem in the spec",
+              "note": "Scope: the spec, as a design. A proven problem is a finding that interrogate verified by a run and that is about what the spec asks for: a behaviour that is wrong, missing, or at odds with another part of the spec. A finding about wording alone, where the behaviour the spec asks for is right, is minor: it is not a proven problem, it does not count under ROUNDS, and it never makes a spec edit on its own. After a spec edit this is a repeat round under ROUNDS",
+              "check": "Did it prove a problem in what the spec asks for",
               "yes": "next",
               "no": "tickets"
             },
             {
               "id": "spec-edit",
-              "note": "Edit nothing when the spec edits of LIMITS are used up, or when ROUNDS says stop. In that case show the user every open finding with its proof, and cut no tickets. Otherwise edit the spec for each proven problem and for nothing else",
+              "note": "Edit nothing when the spec edits of LIMITS are used up, or when ROUNDS says stop. In that case show the user every open finding with its proof, and cut no tickets. Otherwise edit the spec for each proven problem, and fix the minor wording findings in the same edit. Change nothing else",
               "check": "Did you edit the spec",
               "yes": "spec-attack",
               "no": "stop"
